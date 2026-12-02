@@ -8,7 +8,7 @@ const essential={
 7:'[data-check="architecture"],[data-layer="architecture"],#integrate,#to-analysis',
 8:'#report-export,#export-assessment,#analysis-map,#final-analysis-status',
 9:'[data-key="noiseSource"],[data-armada="coolerLw"],#generator-selection,#place-generator,#optimize-generator,#noise-comparison',
-10:'.button-row,[data-armada="nIT"],[data-armada="nPW"],[data-armada="nCO"],[data-armada="nDC"],[data-armada="cGap"],[data-armada="found"],[data-armada="platH"],.fact,.tool-help'
+10:'#armada-lock,[data-armada="nIT"],[data-armada="nPW"],[data-armada="nCO"],[data-armada="nDC"],[data-armada="cGap"],[data-armada="found"],[data-armada="platH"],.fact,.tool-help'
 };
 const titles={0:'Finn et sted.',1:'Ønsket effekt.',2:'Komponer enheten.',3:'Organiser anlegget.',5:'Adkomst og kjøring.',6:'Lås arbeidsvarianten.',7:'Bygg arkitekturen.',8:'Samlet analyse.',9:'Trær og støy.',10:'Datasenter i skala 1:1.'};
 export function simplifyPanel(root,step,{title='',icon,open=false,siteLabel='',spacing=null,stacked=false}={}){

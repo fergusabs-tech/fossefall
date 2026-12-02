@@ -3,9 +3,12 @@ import {distance,segmentDistance,ringArea,inPolygons,samplePath,toLocal} from '.
 export const INNER={parallel:'Parallelle moduler',angled:'Vinklede teknikkmoduler',split:'Delt teknisk side'};
 // V0.18: Armada-sammensetning i skala 1:1 (samme geometri som 1:1-visningen datasenter-1til1.html).
 export const ARMADA_PRESETS={armada:{nIT:2,nPW:2,nCO:2,nDC:4,cGap:0},simple:{nIT:1,nPW:1,nCO:1,nDC:2,cGap:1.2}};
-export const armadaDefaults={...ARMADA_PRESETS.armada,found:'pier',platH:1,coolPos:'end',coolGap:0,slabM:1,slabT:.3,chD:3,chR:2,coolerLw:88};
+export const armadaDefaults={...ARMADA_PRESETS.armada,lock:true,found:'pier',platH:1,coolPos:'end',coolGap:0,slabM:1,slabT:.3,chD:3,chR:2,coolerLw:88};
 const ISO={W:2.438,f20:6.058,f45:13.716,HC:2.896};
 export const armadaIT=a=>1.77*(a?.nIT??2)/2;
+// Fast forhold i en Leviathan: 1 GPU : 1 kraft : 1 kjølecontainer : 2 tørrkjølere : ½ trafo (3,15 MVA per 2 GPU).
+export const armadaLinked=nIT=>({nIT,nPW:nIT,nCO:nIT,nDC:2*nIT});
+export function armadaTrafo(a){const n=a?.nIT??2,mva=n<=2?3.15*n/2:3.15;return {count:Math.ceil(armadaIT(a)*1.22/.92/mva-1e-9),mva:Math.round(mva*100)/100};}
 export function armadaGeometry(a0){
  const a={...armadaDefaults,...a0},W=ISO.W,L=ISO.f45,ox=1.2,cg=a.coolGap||0,par=a.coolPos==='par';
  const order=[...Array(Math.ceil(a.nPW/2)).fill('P'),...Array(a.nIT).fill('C'),...Array(Math.floor(a.nPW/2)).fill('P')],nB=order.length,blockW=nB*W+(nB-1)*a.cGap;
