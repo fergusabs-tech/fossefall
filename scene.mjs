@@ -12,9 +12,13 @@ import {inPolygons,localPolygons,toLocal,toGeo} from './geo.mjs';
 import {terrainMap,worldPixel,mapFrame} from './map-texture.mjs';
 import {noiseColor} from './noise.mjs';
 import {allTrees} from './trees.mjs';
+// V0.18: tegnestil for presentasjonen (samme uttrykk som aksonometriene i designmanualen):
+// hvite volumer, tynne mørke linjer og aksentfargen #5d788f som eneste farge (GPU-containerne).
+const TEGN_LINJE=new THREE.LineBasicMaterial({color:0x282b26,transparent:true,opacity:.55});
+function tegnFarge(color){const c=new THREE.Color(color),hex='#'+c.getHexString();if(['#647e90','#5d788f'].includes(hex))return '#5d788f';const {r,g,b}=c;if(g>r+.06&&g>b+.02)return '#d9ddd0';if(b>r+.08&&b>g)return '#d3dde4';const l=.299*r+.587*g+.114*b;return new THREE.Color().setScalar(.9+.1*l);}
 export class ModelView{
  constructor(canvas){
-  this.canvas=canvas;this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.setClearColor('#e6ecee');
+  this.canvas=canvas;this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.setClearColor(globalThis.FOSSEFALL_TEGNESTIL?'#f2f0e8':'#e6ecee');
   this.scene=new THREE.Scene();this.scene.add(new THREE.HemisphereLight(0xffffff,0x72818a,2.2));const sun=new THREE.DirectionalLight(0xffffff,2.8);sun.position.set(-60,110,-70);this.scene.add(sun);
   this.perspective=new THREE.PerspectiveCamera(38,1,.1,5000);this.orthographic=new THREE.OrthographicCamera(-100,100,100,-100,.1,5000);this.camera=this.perspective;this.controls=new OrbitControls(this.camera,canvas);this.controls.enableDamping=true;this.controls.maxPolarAngle=Math.PI*.49;this.controls.target.set(0,0,0);
   this.group=new THREE.Group();this.scene.add(this.group);this.resize=new ResizeObserver(()=>this.size());this.resize.observe(canvas.parentElement);this.size();
@@ -60,8 +64,8 @@ export class ModelView{
   this.text(this.selectionGroup,mode==='rotation'?'↻':'↔',x,y,z+3,2);
  }
  size(){const r=this.canvas.parentElement.getBoundingClientRect();if(r.width<1||r.height<1)return;this.renderer.setSize(r.width,r.height,false);this.aspect=r.width/r.height;this.perspective.aspect=this.aspect;this.perspective.updateProjectionMatrix();if(this.result)this.fit(this.state.view,this.contextFit);}
- mat(color,opacity=1){return new THREE.MeshStandardMaterial({color,roughness:.85,metalness:.08,transparent:opacity<1,opacity,side:THREE.DoubleSide});}
- box(parent,name,x,y,z,w,d,h,color){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(color));o.position.set(x,z,y);o.name=name;parent.add(o);return o;}
+ mat(color,opacity=1){if(globalThis.FOSSEFALL_TEGNESTIL)return new THREE.MeshLambertMaterial({color:tegnFarge(color),transparent:opacity<1,opacity,side:THREE.DoubleSide});return new THREE.MeshStandardMaterial({color,roughness:.85,metalness:.08,transparent:opacity<1,opacity,side:THREE.DoubleSide});}
+ box(parent,name,x,y,z,w,d,h,color){const geo=new THREE.BoxGeometry(w,h,d),o=new THREE.Mesh(geo,this.mat(color));o.position.set(x,z,y);o.name=name;if(globalThis.FOSSEFALL_TEGNESTIL&&w>.25&&d>.25&&h>.08){const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),TEGN_LINJE);e.raycast=()=>{};o.add(e);}parent.add(o);return o;}
  path(parent,name,points,color,width=.1,dashed=false){
   if(points.length<2)return;const vs=points.map(p=>new THREE.Vector3(p[0],p[2],p[1]));
   let o;if(dashed){const geo=new THREE.BufferGeometry().setFromPoints(vs);o=new THREE.Line(geo,new THREE.LineDashedMaterial({color,dashSize:1.5,gapSize:.8}));o.computeLineDistances();}
@@ -76,7 +80,7 @@ export class ModelView{
   const positions=[],colors=[],indices=[],uv=[];const resolution=96,bounds={minX,maxX,minY,maxY},frame=site?mapFrame(site.origin,bounds):null;this.groundBounds=bounds;
   for(let j=0;j<=resolution;j++)for(let i=0;i<=resolution;i++){
    const x=minX+(maxX-minX)*i/resolution,y=minY+(maxY-minY)*j/resolution,z=finishedElevation(x,y,s,t,result);
-   positions.push(x,z??-3,y);const original=elevation(x,y,s,t),delta=z==null||original==null?0:z-original;const col=new THREE.Color(z==null?'#d6dce0':Math.abs(delta)>.15?(delta>0?'#d6b98e':'#bf9c84'):site&&s.layers.mapTexture?'#ffffff':((i+j)%2?'#cad8cb':'#cfdbd0'));colors.push(col.r,col.g,col.b);
+   positions.push(x,z??-3,y);const original=elevation(x,y,s,t),delta=z==null||original==null?0:z-original;const col=new THREE.Color(z==null?'#d6dce0':Math.abs(delta)>.15?(delta>0?'#d6b98e':'#bf9c84'):site&&s.layers.mapTexture?'#ffffff':(globalThis.FOSSEFALL_TEGNESTIL?((i+j)%2?'#e9e6dc':'#edeae1'):((i+j)%2?'#cad8cb':'#cfdbd0')));colors.push(col.r,col.g,col.b);
    if(frame){const pixel=worldPixel(toGeo({x,y},site.origin),frame.zoom);uv.push((pixel.x-frame.tl.x)/frame.width,1-(pixel.y-frame.tl.y)/frame.height);}
   }
   for(let j=0;j<resolution;j++)for(let i=0;i<resolution;i++){
