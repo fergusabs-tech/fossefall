@@ -3,7 +3,7 @@ const essential={
 1:'[data-key="targetMW"],[data-key="count"],.fact,.note',
 2:'#unit-scope,#module-id,[data-key="innerPattern"],#edit-module-move,#edit-module-rotate,#module-align,#module-turn-left,#module-turn-right,#module-stack,#module-ground,#module-reference',
 3:'#contour-guide,#draw-guide,#compare,#vehicle-profile,[data-key="pattern"],[data-key="gap"],#pad-terrain-fit,[data-key="foundation"],#terrain-meet,#optimize',
-5:'#vehicle-profile,#site-access-status,#parking-selection,#parking-move,#parking-rotate,#drive-route,#run-drive,#adapt-drive,#draw-drive,#drive-job-status',
+5:'[data-key="roadStandard"],#road-standard-fact,[data-key="maxGrade"],[data-key="crossFall"],#vehicle-profile,#site-access-status,#parking-selection,#parking-move,#parking-rotate,#drive-route,#run-drive,#adapt-drive,#draw-drive,#drive-job-status',
 6:'#integrate,#project-import,.fact',
 7:'[data-check="architecture"],[data-layer="architecture"],#integrate,#to-analysis',
 8:'#report-export,#export-assessment,#analysis-map,#final-analysis-status',
