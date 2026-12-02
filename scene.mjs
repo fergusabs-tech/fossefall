@@ -133,10 +133,10 @@ export class ModelView{
   if(s.layers.noise&&noise?.source?.z!=null)this.text(g,`${s.noiseCount} aggregat · ${s.noiseLevel} dB(A)${s.noiseType==='pressure'?' / '+s.noiseRef+' m':' LwA'}`,noise.source.x,noise.source.y,noise.source.z+5,2.8);
  }
  fit(mode='3d',context=false){this.contextFit=context;
-  if(!this.result)return;const B=context&&this.groundBounds?this.groundBounds:(this.layoutBounds||this.result.bounds),size=Math.max(B.maxX-B.minX+80,B.maxY-B.minY+80),cx=(B.minX+B.maxX)/2,cy=(B.minY+B.maxY)/2;
-  this.camera=mode==='plan'?this.orthographic:this.perspective;this.controls.object=this.camera;this.controls.target.set(cx,0,cy);
-  if(mode==='plan'){const half=size*.56,aspect=this.aspect||1;this.camera.left=-half*Math.max(1,aspect);this.camera.right=-this.camera.left;this.camera.top=half/Math.min(1,aspect);this.camera.bottom=-this.camera.top;this.camera.zoom=1;this.camera.position.set(cx,size*2,cy+.001);this.controls.enableRotate=false;}
-  else{const factor=1/Math.min(1,this.aspect||1);this.camera.position.set(cx-size*.65*factor,size*.8*factor,cy+size*.85*factor);this.controls.enableRotate=true;}
+  if(!this.result)return;const B=context&&this.groundBounds?this.groundBounds:(this.layoutBounds||this.result.bounds),size=Math.max(B.maxX-B.minX+80,B.maxY-B.minY+80),cx=(B.minX+B.maxX)/2,cy=(B.minY+B.maxY)/2,zs=(this.result.units||[]).map(u=>u.base).filter(Number.isFinite),zc=zs.length?zs.reduce((a,b)=>a+b,0)/zs.length:0;
+  this.camera=mode==='plan'?this.orthographic:this.perspective;this.controls.object=this.camera;this.controls.target.set(cx,zc,cy);
+  if(mode==='plan'){const half=size*.56,aspect=this.aspect||1;this.camera.left=-half*Math.max(1,aspect);this.camera.right=-this.camera.left;this.camera.top=half/Math.min(1,aspect);this.camera.bottom=-this.camera.top;this.camera.zoom=1;this.camera.position.set(cx,zc+size*2,cy+.001);this.controls.enableRotate=false;}
+  else{const factor=1/Math.min(1,this.aspect||1);this.camera.position.set(cx-size*.65*factor,zc+size*.8*factor,cy+size*.85*factor);this.controls.enableRotate=true;}
   this.camera.far=Math.max(5000,size*10);this.camera.updateProjectionMatrix();this.controls.update();
  }
  async exportGLB(){
