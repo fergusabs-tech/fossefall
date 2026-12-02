@@ -1,0 +1,45 @@
+FOSSEFALL MODULVERKSTED V0.3
+Selvstendig konfigurator med norske offentlige kartkilder.
+
+Start lokalt: python -m http.server 8893 --directory dist
+Åpne http://127.0.0.1:8893. Internett kreves for eksterne kart og oppslag.
+
+Sted: søk adresse eller kommunenummer-gnr/bnr, eksempel 0301-131/26.
+Klikk i kartet for å velge teig og terrenganker. Importer eiendomsområde, 25x25 høydeprøver og OSM-bygg i valgt utsnitt 200–1500 m.
+Grunnlag: ønsket IT-MW og antatt PUE; beregn antall driftsenheter.
+Enheter: felles eller per-enhet modulposisjoner og vinkler.
+Organisering: 13 former, inkludert eiendomsrand og tegnet føringslinje. Søker 12 retninger og fem plasseringer lokalt. Konflikter forblir synlige.
+Teknikk/Logistikk: betongsokkel, støttepunkter, koblingsbehov og veireservasjon som følger form.
+Integrering/Arkitektur: lås geometrisk arbeidsvariant, legg på tak og lameller.
+Analyse: NVE vassdrag, vannkraft og trafo; Naturbase vern; OSM bolig, bosetting, vei og industri. WMS-kart for vern og naturtyper.
+
+Eksporter prosjekt JSON, tomtepakke JSON, 3D OBJ og lesbar analyserapport HTML (kan skrives til PDF i nettleseren).
+Alle data lagres i nettleseren; ta sikkerhetskopi via Lagre prosjekt.
+Prosjekt v0.1 migreres. Import opphever låsing og utløser nye kontroller.
+
+Avgrensninger:
+Ingen leverandørbekreftede separate modulmål/porter eller fysisk flyttbarhet. Ingen dimensjonert konstruksjon, elektro, hydraulikk, brann, støy, flom eller kjørespor.
+Veier er formbaserte tidligfasekorridorer. Tilknytning til offentlig vei og driftsadkomst til sentral teknikk må prosjekteres.
+Terrain bruker lokal tilnærmet meterprojeksjon, x øst/y sør, eksplisitt høydedatum. Datamangler ekstrapoleres ikke. Analyseavstander måles fra ankerpunkt til kartlagt geometri innen søkeradius.
+Dalidentifikasjon er en grov lokal kurvaturanalyse. Tegnet dalakse er nyttig når prøvemodellen ikke fanger terrenget.
+OSM er ikke komplett bygnings-/arealregister. Høyder uten kilde vises som 3 m. Naturvern er ikke all verdifull natur. Bosetting er ikke SSB tettstedsavgrensning. Vannkraft er ikke alle kraftverkstyper. Avstand til kraft sier ikke noe om ledig kapasitet.
+
+Tester: node engine.test.mjs; node site.test.mjs; node context.test.mjs
+Nettlesertest browser-v02.cjs bruker lokal server og Edge. Live API-er kan ha ratebegrensning.
+
+V0.3 – Kart, trær og støy
+Kartverket topo legges som georeferert tekstur på 3D-terrenget. Kart og 3D viser samme layout og støyrutenett. Visningen angir manglende kartfliser; kart og høyder er fortsatt separate datakilder.
+Trær: registrerte OSM-enkelttrær (ufullstendig dekning), manuell plantingsskisse og foreslått trerekke. Skissetrær sjekkes mot bygningsomriss, enheter og veireservasjoner ved plassering. Trær med ukjent høyde illustreres som 9 m. Ingen vegetasjonsdemping inngår i støyberegningen.
+
+Støykilder / referanser:
+- Cummins C2000D6RG: 78 dB(A) ved 7 m full last, 72 uten last. 2 MW standby, 60 Hz. NAS-5511-EN (08/17), https://incal.cummins.com/www/common/templatehtml/technicaldocument/SpecSheets/Rental/NAS-5511-EN.pdf
+- Cat 3516C 2 MW, 60 Hz: 79 dB(A) ved 7 m SA Level 1, 74 dB(A) ved 7 m SA Level 2. LEHE20856-01, https://emc.cat.com/n/api/pubdirect?media_string_id=LEHE20856-
+Dette er sammenligningseksempler. Anleggets leverandør, 50 Hz-leveranse og støykapsling er ikke valgt. 70 dB fra muntlig opplysning finnes som ubekreftet scenario; 7 m er da antatt.
+
+Støymodell:
+Lydtrykksreferanse: Lp(r)=Lp(r0)-20 log10(r/r0). Nivå innen referanseavstanden begrenses, nærfeltet er ikke løst. Lydeffektalternativ: Lp=Lw+10 log10(Q/(4*pi*r*r)), Q=2. Like samtidige aggregater summeres med +10 log10(N), plassert som samlet bank ved vist aggregatreservasjon; ikke geografisk fordelte enkeltkilder.
+Terreng: samplet profil, én effektiv skjermkant, Maekawa 10 log10(3+20N), N=2*delta*f/343, avgrenset til20 dB. Representativ frekvens er justerbar. Dette er en sensitivitetsskisse, ikke bredbånds A-veid korreksjon fra oktavbåndsdata. Manglende høyder gir ingen beregnet piksel. Beregningen gjelder mottakerhøyde over terreng.
+Vind/temperatur, luftabsorpsjon, bakgrunn, refleksjoner, bygningsskjerming, sideveis lydveier, flere skjermkanter og driftstidsvekting er ikke modellert. Støy fra trafo og kjølere er ikke inkludert. Visningen er ikke Lden, ikke juridiske støysoner og ikke ISO9613-2/Nord2000-utredning.
+Kilde for prinsippene: https://www.osha.gov/noise/ og https://www.datakustik.com/fileadmin/user_upload/e-Learning-Center/Papers-and-Publications/2017_Application_STI_WP_MB.pdf
+Støydata eksporteres separat som JSON, med kilder, parametre og lokalt rutenett. Analyserapporten inkluderer støygrunnlag og punktavlesning. OBJ eksporterer geometri/trær, ikke kartteksturer eller støypiksler.
+Tester: node noise.test.mjs. Nettleser: node browser-noise.cjs (trenger lokal server, Edge og testprosjekt fra browser-v02).

@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modulære datasentre 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: teknisk sammenligning, rolig, som en modellhylle på et tegnekontor
+   IDEA: et modellbord der hver leverandør er et navngitt lag du kan slå av og på og fly til
+   PICTURE: three.js-scene i ekte skala, alle enheter side om side, transparent bakgrunn
+   COLOUR and TYPE: farge etter funksjon (IT, kraft, kjøling, aggregat, bygg), emerald #00a86b som aktiv; Schibsted Grotesk
+   LAYOUT: modell full flate, tittel oppe til venstre, lagpanel venstre under tittel, stables nederst under 700px */
+:root{color-scheme:light dark;--bg:light-dark(#eceeed,#0e1211);--ink:light-dark(#111614,#e8ecea);--mut:light-dark(#5b6461,#98a29e);--pan:light-dark(rgba(255,255,255,.9),rgba(20,25,23,.9));--line:light-dark(#d3d8d6,#2a3230);--acc:#00a86b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut);pointer-events:none}
+.hd{position:fixed;left:max(2vw,14px);top:14px;pointer-events:none;max-width:min(620px,70vw)}
+.hd h1{margin:0;font-weight:800;font-size:clamp(22px,2.6vw,34px);line-height:1.05;text-wrap:balance}
+.hd p{margin:4px 0 0;color:var(--mut);font-size:14px}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;color:var(--ink);background:var(--pan);border:1px solid var(--line);padding:2px 9px 2px 8px;border-radius:999px;display:flex;align-items:center;gap:6px}
+.lb::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.lb.nm{font-size:14px;font-weight:800;padding:4px 11px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lb.nm::before{display:none}
+.lb.dm{font-size:12px;font-weight:700;color:#0b6e4f;padding:1px 6px;border-color:#0b6e4f}
+.lb.dm::before{display:none}
+.panel{position:fixed;left:max(2vw,14px);top:96px;bottom:14px;width:min(370px,calc(100vw - 28px));background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-y:auto;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.panel h2{margin:4px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.panel details.grp{border:0;border-top:1px solid var(--line);border-radius:0;padding:2px 0 8px;margin:0}
+.panel details.grp summary{font-size:14px}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0}
+.flow button{min-height:40px;font-size:12.5px;padding:4px 6px;display:flex;align-items:center;gap:6px;text-align:left;line-height:1.15}
+.flow button b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--acc) 18%,transparent);font-size:11px;flex:none}
+.flow button[aria-pressed=true] b{background:#fff;color:var(--acc)}
+.stephide{display:none!important}
+.fld{display:grid;gap:2px;font-size:13px;margin:6px 0}.fld input{font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);min-height:40px}
+.hits{list-style:none;padding:0;margin:4px 0;display:grid;gap:2px}.hits button{width:100%;text-align:left;font-weight:500;min-height:38px}
+.nleg{display:flex;gap:2px;margin:6px 0;font-size:11px;font-weight:700}.nleg span{flex:1;text-align:center;padding:3px 0;border-radius:3px;color:#222}
+#report table{width:100%;border-collapse:collapse;font-size:13px}#report td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}#report td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}#report h5{margin:10px 0 2px;font-size:13px;color:var(--mut)}
+.sum{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 4px;font-size:13px}.sum dt{color:var(--mut)}.sum dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+#info{border-top:0!important;margin-top:4px!important;padding-top:4px!important}
+.panel details{border:1px solid var(--line);border-radius:10px;padding:0 8px;margin:8px 0}
+.panel summary{cursor:pointer;min-height:42px;display:flex;align-items:center;gap:8px;font-weight:800;list-style:none}
+.panel summary::-webkit-details-marker{display:none}.panel summary::before{content:'▸';color:var(--acc)}.panel details[open] summary::before{content:'▾'}
+#laySum{font-weight:600;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layers{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:2px}
+.layers li{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;border-radius:9px}
+.layers li.cur{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.layers input{width:20px;height:20px;accent-color:var(--acc);margin:0 4px}
+.layers button{border:0;background:none;text-align:left;min-height:40px;padding:4px 2px;font-weight:600}
+.layers .tag{font-size:12px;color:var(--mut);padding-right:8px;white-space:nowrap}
+button{font:inherit;font-size:14px;font-weight:600;min-height:42px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;padding:6px 10px}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0 2px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
+#info{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#info.side{position:fixed;right:14px;top:96px;width:340px;max-height:calc(100vh - 110px);overflow-y:auto;margin:0;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--pan);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#info h3{margin:0;font-size:20px;line-height:1.15}
+#info .meta{margin:4px 0 8px;font-variant-numeric:tabular-nums;font-weight:600}
+#info h4{margin:10px 0 2px;font-size:13px;color:var(--mut);font-weight:600}
+#info p{margin:0}
+#info .src a{color:var(--ink);font-size:13px;display:block;margin-top:3px;overflow-wrap:anywhere}
+.ctl{display:none;margin-top:10px}
+.sl{margin-top:10px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;font-size:14px}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--acc);height:28px}
+.sl output{font-weight:800;font-variant-numeric:tabular-nums}
+.note{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.tour{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:6px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap}
+.tour[hidden]{display:none}
+.tools{position:fixed;top:98px;left:50%;transform:translateX(-50%);display:flex;gap:3px;align-items:stretch;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:4px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:5}
+.tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:48px;min-height:48px;padding:3px 5px;border-color:transparent}
+.tools button b{font-size:19px;line-height:1;font-weight:400}.tools button span{font-size:10.5px;font-weight:600;white-space:nowrap}
+.tools button:disabled{opacity:.4;cursor:default}.tools .sep{width:1px;background:var(--line);margin:4px 2px}
+#marq{position:fixed;display:none;border:1.5px dashed var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);pointer-events:none;z-index:6}
+@media(max-width:700px){.tools{top:auto;bottom:130px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px)}}
+.selbar{bottom:74px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 28px)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;min-height:32px}label.chk input{width:20px;height:20px;accent-color:var(--acc)}
+#selName{font-weight:800;padding:0 6px;font-variant-numeric:tabular-nums}
+.selbar button{min-height:38px;padding:4px 9px}
+#tCount{min-width:70px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.tour{top:58px;bottom:auto}.tour button{padding:6px 8px}.panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:46vh}.hd p{display:none}.lb{font-size:12px}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="msg">Laster 3D-modell …</div>
+<div id="labels"></div>
+<header class="hd">
+  <h1>Modulære datasentre i skala 1:1</h1>
+  <p>Alle står på samme sted som lag. Klikk et navn for å vise det alene, huk av flere for å legge dem oppå hverandre, eller bla med piltastene.</p>
+</header>
+<nav class="tour" id="tour" aria-label="Gå gjennom modellene">
+  <button id="tPrev" aria-label="Forrige modell">‹ Forrige</button><span id="tCount" aria-live="polite">1 / 10</span><button id="tNext" aria-label="Neste modell">Neste ›</button>
+  <button id="tGhost" aria-pressed="false">Omriss av skjulte</button><button id="tLock" aria-pressed="false">Lås kamera</button>
+</nav>
+<div class="tools" id="tools" role="toolbar" aria-label="Redigeringsverktøy">
+  <button id="tMove" aria-pressed="false" title="Velg og flytt (dra langs bakken eller bruk pilene)"><b>✥</b><span>Flytt</span></button>
+  <button id="tRot" aria-pressed="false" title="Velg og rotér (ring, 15° trinn)"><b>↻</b><span>Rotér</span></button>
+  <button id="tBox" aria-pressed="false" title="Velg flere med en ramme"><b>⬚</b><span>Velg område</span></button>
+  <i class="sep"></i>
+  <button id="tGroup" title="Samle valgte i en gruppe (Ctrl+G)"><b>⛓</b><span>Grupper</span></button>
+  <button id="tUngroup" title="Løs opp gruppen"><b>⛓︎̸</b><span>Løs opp</span></button>
+  <i class="sep"></i>
+  <button id="tCopy" title="Kopier valgte (Ctrl+C)"><b>⧉</b><span>Kopier</span></button>
+  <button id="tPaste" title="Lim inn kopi ved siden av (Ctrl+V)" disabled><b>⎘</b><span>Lim inn</span></button>
+  <button id="tDel" title="Slett valgte kopier (Delete)"><b>✕</b><span>Slett kopi</span></button>
+  <i class="sep"></i>
+  <button id="tMirX" title="Speilvend i lengderetningen"><b>⇋</b><span>Speil ↔</span></button>
+  <button id="tMirZ" title="Speilvend på tvers"><b>⇅</b><span>Speil ↕</span></button>
+  <i class="sep"></i>
+  <button id="tSpin" aria-pressed="false" title="La kameraet snurre rundt modellen"><b>⟲</b><span>Snurr</span></button>
+</div>
+<div class="tour selbar" id="selBar" hidden role="toolbar" aria-label="Flytt valgt element">
+  <span id="selName"></span>
+  <button data-mv="-1,0" aria-label="Flytt 1 m mot venstre (x−)">←</button><button data-mv="1,0" aria-label="Flytt 1 m mot høyre (x+)">→</button>
+  <button data-mv="0,-1" aria-label="Flytt 1 m bakover (z−)">↑</button><button data-mv="0,1" aria-label="Flytt 1 m fremover (z+)">↓</button>
+  <button data-rot="15" aria-label="Rotér 15 grader mot klokka">⟲ 15°</button><button data-rot="-15" aria-label="Rotér 15 grader med klokka">⟳ 15°</button><button data-rot="90">90°</button>
+  <button id="selReset">Tilbake</button><button id="selClose" aria-label="Slipp valgt element">✕</button>
+</div>
+<aside class="panel" aria-label="Meny">
+  <div class="row two"><button id="mStack" aria-pressed="true">Samme sted</button><button id="mRow" aria-pressed="false">Side om side</button></div>
+  <details id="layDet"><summary>Lag <span id="laySum"></span></summary>
+  <h2>Ferdige enheter med IT, kraft og kjøling</h2>
+  <ul class="layers" id="layA"></ul>
+  <h2>Prefabrikkerte moduler til hele anlegg</h2>
+  <ul class="layers" id="layB"></ul>
+  <h2>Referansedesign fra PDF: Johnson Controls × Accelsius</h2>
+  <ul class="layers" id="layC"></ul>
+  <h2>Referanse (slå av og på, kan legges oppå andre lag)</h2>
+  <ul class="layers" id="layD"></ul>
+  </details>
+  <nav class="flow" id="flow" aria-label="Arbeidsflyt">
+    <button data-step="1" aria-pressed="false"><b>1</b>Sted</button><button data-step="2" aria-pressed="false"><b>2</b>Ønsket effekt</button><button data-step="3" aria-pressed="true"><b>3</b>Strukturer</button>
+    <button data-step="4" aria-pressed="false"><b>4</b>Tilpass arkitektur</button><button data-step="5" aria-pressed="false"><b>5</b>Trær og støy</button><button data-step="6" aria-pressed="false"><b>6</b>Analyse</button>
+  </nav>
+  <section id="info" aria-live="polite">
+    <h3 id="iName">Oversikt</h3>
+    <p class="meta" id="iMeta">Alle modeller står i riktig innbyrdes skala. Hver figur er 1,8 m høy.</p>
+    <dl class="sum" id="iSum"></dl>
+    <div class="ctl" id="podCtl"></div>
+    <div class="ctl" id="refCtl"><div class="row two"><button id="bSat" aria-pressed="false">Satellittbilde</button><button id="bPlan" aria-pressed="true">Planbilde</button></div></div>
+    <div class="ctl" id="jciCtl"><div class="row two"><button id="jS1" aria-pressed="true">Trinn 1: enfase + tofase</button><button id="jS2" aria-pressed="false">Trinn 2–3: kun tofase</button></div></div>
+  </section>
+  <div id="editBox" hidden>
+    <div class="row two"><button id="eUnit" aria-pressed="true">Hele enheter</button><button id="ePart" aria-pressed="false">Innhold i enhet (komponent)</button></div>
+    <label class="chk"><input type="checkbox" id="cUnlink"> Bryt lenke: hver enhet redigeres for seg</label>
+    <p class="note" id="editNote">Klikk og dra langs bakken. Piltaster flytter 0,5 m (Shift 5 m), Q og E roterer 15°, Esc slipper.</p>
+  </div>
+  <details class="grp" open data-steps="1"><summary>Sted: adresse og terreng</summary>
+    <label class="fld">Adresse<input id="adrQ" type="text" placeholder="Fossefallveien 1, Fyresdal" autocomplete="off"></label>
+    <label class="fld">Gnr/bnr (kommunenr-gnr/bnr)<input id="matQ" type="text" placeholder="3823-12/3" autocomplete="off"></label>
+    <div class="row two"><button id="adrGo">Søk hos Kartverket</button><button id="terrGo" disabled>Hent terreng fra Kartverket</button></div>
+    <ul class="hits" id="adrHits"></ul>
+    <p class="note" id="siteStatus">Skriv adresse eller gnr/bnr. Finner siden ikke Kartverket, kan du beskrive terrenget med sliderne under.</p>
+    <div class="sl"><label for="sSlope">Terrenghelning</label><output id="oSlope">3 %</output><input id="sSlope" type="range" min="0" max="20" step="0.5" value="3"></div>
+    <div class="sl"><label for="sSDir">Faller mot (kompassretning)</label><output id="oSDir">200°</output><input id="sSDir" type="range" min="0" max="359" step="5" value="200"></div>
+    <div class="sl"><label for="sRough">Ujevnhet (knauser og søkk)</label><output id="oRough">1,2 m</output><input id="sRough" type="range" min="0" max="6" step="0.1" value="1.2"></div>
+  </details>
+  <details class="grp" open data-steps="2"><summary>Ønsket effekt</summary>
+    <div class="sl"><label for="sMW">Ønsket IT-effekt</label><output id="oMW">10 MW</output><input id="sMW" type="range" min="1" max="500" step="0.5" value="10"></div>
+    <p class="note" id="mwNote"></p>
+    <p class="note">Effekten setter antall enheter. Under «Strukturer» bestemmer du hvordan enhetene er satt sammen og organisert. Endrer du sammensetningen, regnes antallet om.</p>
+  </details>
+  <details class="grp" open data-steps="4"><summary>Terreng: gravd inn eller satt oppå</summary>
+    <div class="row"><button id="tmCut" aria-pressed="false">Gravd inn</button><button id="tmBal" aria-pressed="true">Planert, balansert</button><button id="tmTop" aria-pressed="false">Satt oppå</button></div>
+    <label class="chk"><input type="checkbox" id="cPiers" checked> Enhetene står på søyler (ingen fylling under dem når de er satt oppå)</label>
+    <div class="sl"><label for="sRatio">Skråningshelning (1 : x)</label><output id="oRatio">1 : 1,5</output><input id="sRatio" type="range" min="1" max="3" step="0.1" value="1.5"></div>
+    <dl class="sum" id="terrSum"></dl>
+    <p class="note">Brun = skjæring, sand = fylling, grått = planert flate. Hele området innenfor gjerdet planeres til én kote, og skråningene går ut til eksisterende terreng.</p>
+  </details>
+  <details class="grp" open data-steps="5"><summary>Støy</summary>
+    <div class="row"><button id="nsCool" aria-pressed="true">Tørrkjølere (normal drift)</button><button id="nsGen" aria-pressed="false">Aggregater (nødstrøm)</button><button id="nsBoth" aria-pressed="false">Begge</button></div>
+    <div class="sl"><label for="sLwDC">Tørrkjøler: lydeffekt LwA</label><output id="oLwDC">88 dB</output><input id="sLwDC" type="range" min="76" max="100" step="1" value="88"></div>
+    <p class="note">88 dB(A) lydeffekt ≈ 60 dB(A) på 10 m ≈ 74 dB(A) på 2 m. Güntners tørrkjøler på 109 kW har 86 dB(A) og 54 dB(A) på 10 m.</p>
+    <div class="sl"><label for="sLwGen">Aggregat: lydeffekt LwA</label><output id="oLwGen">100 dB</output><input id="sLwGen" type="range" min="85" max="115" step="1" value="100"></div>
+    <label class="chk"><input type="checkbox" id="cLow"> Lavstøyvifter eller nattdrift på kjølerne (−6 dB)</label>
+    <div class="nleg"><span style="background:#9ccf6a">35–40</span><span style="background:#e6e05a">40–45</span><span style="background:#f2b440">45–50</span><span style="background:#ee7a35">50–55</span><span style="background:#d8402e">55–60</span><span style="background:#8e2a6e;color:#fff">60+</span></div>
+    <dl class="sum" id="noiseSum"></dl>
+    <p class="note">Enkel beregning med fri lydutbredelse over hardt terreng (Lp = LwA − 20·log r − 8), 4 m mottakerhøyde, uten skjerming fra bygg eller terreng. T-1442 for industri: Lden 55 og Lnight 45 dB.</p>
+  </details>
+  <details class="grp" open data-steps="5"><summary>Trær</summary>
+    <label class="chk"><input type="checkbox" id="cTrees" checked> Vegetasjonsbelte rundt gjerdet</label>
+    <div class="sl"><label for="sTRows">Antall rekker</label><output id="oTRows">2</output><input id="sTRows" type="range" min="1" max="5" step="1" value="2"></div>
+    <div class="sl"><label for="sTSp">Avstand mellom trærne</label><output id="oTSp">9 m</output><input id="sTSp" type="range" min="4" max="20" step="1" value="9"></div>
+    <p class="note">Trær skjermer godt visuelt, men demper lite støy med mindre beltet er svært tett og bredt.</p>
+  </details>
+  <details class="grp" open data-steps="6"><summary>Analyse og rapport</summary>
+    <div id="report"></div>
+    <button id="repDl" style="width:100%;margin-top:8px">Last ned rapport (HTML)</button>
+    <p class="note" id="repNote"></p>
+  </details>
+  <details class="grp" data-steps="*"><summary>Visning</summary>
+  <div class="row"><button id="bAll">Oversikt</button><button id="bLab" aria-pressed="false">Navn</button><button id="bGlass" aria-pressed="true">Vegger/glass</button></div>
+  <div class="row"><button id="bCut" aria-pressed="true">Snitt</button><button id="bDoor" aria-pressed="true">Dører åpne</button><button id="bExp" aria-pressed="false">Eksplodert</button></div>
+  <div class="row"><button id="bGrid" aria-pressed="true">Rutenett</button><button id="bShow" aria-pressed="false">Vis alle</button><button id="bRack" aria-pressed="true">Racker inne</button></div>
+  <div class="row"><button id="bDim" aria-pressed="false">Mållinjer</button><button id="bSup" aria-pressed="true">Støtteanlegg</button><button id="bReset">Nullstill flytting</button></div>
+  <div class="legend">
+    <span><i style="background:#30353a"></i>IT</span><span><i style="background:#a39b8c"></i>Kraft</span><span><i style="background:#b7c6cf"></i>Kjøling</span><span><i style="background:#566049"></i>Aggregat</span><span><i style="background:#dfe3df"></i>Bygg/skall</span>
+  </div>
+  </details>
+  <div class="ctl" id="levCtl" data-steps="3">
+    <details class="grp" open><summary>Modul: én Armada-enhet</summary>
+      <div class="sl"><label for="sUnits">Antall Leviathan (Fossefall: 5)</label><output id="oUnits">1 · 1,8 MW</output><input id="sUnits" type="range" min="1" max="283" step="1" value="1"></div>
+      <p class="note">283 enheter gir ca. 500 MW IT med standardoppsettet. Med speilvendt rekke eller midtvei dobles antallet.</p>
+      <h4>Sammensetning av én modul</h4>
+      <div class="row two"><button id="pArm" aria-pressed="true">Som Armada viser</button><button id="pSimple" aria-pressed="false">Forenklet 1 + 1 + 1</button></div>
+      <div class="sl"><label for="sCGap">Sett sammen: avstand mellom containerne (0 = tett)</label><output id="oCGap">0 m</output><input id="sCGap" type="range" min="0" max="6" step="0.1" value="0"></div>
+      <div class="sl"><label for="sNIT">GPU-containere (IT, 45 fot)</label><output id="oNIT">2</output><input id="sNIT" type="range" min="1" max="4" step="1" value="2"></div>
+      <div class="sl"><label for="sNPW">Kraftcontainere (45 fot)</label><output id="oNPW">2</output><input id="sNPW" type="range" min="1" max="4" step="1" value="2"></div>
+      <div class="sl"><label for="sNCO">Kjølecontainere (20 fot)</label><output id="oNCO">2</output><input id="sNCO" type="range" min="1" max="3" step="1" value="2"></div>
+      <div class="sl"><label for="sNDC">Tørrkjølere per modul</label><output id="oNDC">4</output><input id="sNDC" type="range" min="2" max="12" step="1" value="4"></div>
+      <h4>Underlag</h4>
+      <div class="row"><button id="fPier" aria-pressed="true">Stålplattform på søyler</button><button id="fSlab" aria-pressed="false">Betongplate</button><button id="fPads" aria-pressed="false">Punktfundament</button></div>
+      <div class="sl"><label for="sPlatH">Plattformhøyde over terreng</label><output id="oPlatH">1 m</output><input id="sPlatH" type="range" min="0.4" max="2" step="0.1" value="1"></div>
+      <h4>Kjølecontainer</h4>
+      <div class="row two"><button id="cEnd" aria-pressed="true">På enden</button><button id="cPar" aria-pressed="false">Parallelt med IT og kraft</button></div>
+      <div class="sl"><label for="sCoolGap">Avstand til IT-containeren (0 = inntil)</label><output id="oCoolGap">0 m</output><input id="sCoolGap" type="range" min="0" max="8" step="0.1" value="0"></div>
+      <h4>Betongplater</h4>
+      <div class="sl"><label for="sSlabM">Plate under enhet: kant utenfor containerne</label><output id="oSlabM">1 m</output><input id="sSlabM" type="range" min="0" max="6" step="0.25" value="1"></div>
+      <div class="sl"><label for="sSlabT">Plate under enhet: tykkelse</label><output id="oSlabT">0,3 m</output><input id="sSlabT" type="range" min="0.15" max="1.2" step="0.05" value="0.3"></div>
+      <div class="sl"><label for="sYSlabM">Plate under tørrkjølere: kant</label><output id="oYSlabM">1 m</output><input id="sYSlabM" type="range" min="0" max="6" step="0.25" value="1"></div>
+      <div class="sl"><label for="sYSlabT">Plate under tørrkjølere: tykkelse</label><output id="oYSlabT">0,3 m</output><input id="sYSlabT" type="range" min="0.15" max="1.2" step="0.05" value="0.3"></div>
+    </details>
+    <details class="grp"><summary>Enheter: oppstilling og speilvending</summary>
+      <div class="sl"><label for="sPerRow">Enheter per rekke (blokk)</label><output id="oPerRow">12</output><input id="sPerRow" type="range" min="1" max="40" step="1" value="12"></div>
+      <div class="sl"><label for="sBGap">Avstand mellom blokkene (vei og trafo)</label><output id="oBGap">32 m</output><input id="sBGap" type="range" min="16" max="80" step="1" value="32"></div>
+      <div class="sl"><label for="sGap">Avstand mellom enheter på bakken</label><output id="oGap">9 m</output><input id="sGap" type="range" min="3" max="30" step="1" value="9"></div>
+      <h4>Speilvending</h4>
+      <div class="row"><button id="mNone" aria-pressed="true">Ingen</button><button id="mX" aria-pressed="false">Kjølere vekselvis</button><button id="mZ" aria-pressed="false">Parvis rygg mot rygg</button></div>
+      <button id="bMRow" aria-pressed="false" style="width:100%">Speilvendt kopi av rekken (dobbel kapasitet)</button>
+      <div class="sl"><label for="sRowGap">Avstand mellom kjølergårdene</label><output id="oRowGap">3 m</output><input id="sRowGap" type="range" min="0" max="40" step="1" value="3"></div>
+    </details>
+    <details class="grp"><summary>Kjøling: tørrkjølere</summary>
+      <div class="sl"><label for="sChD">Avstand fra containerne</label><output id="oChD">3 m</output><input id="sChD" type="range" min="1" max="60" step="1" value="3"></div>
+      <div class="sl"><label for="sChG">Samle kjølere fra antall enheter</label><output id="oChG">1</output><input id="sChG" type="range" min="1" max="6" step="1" value="1"></div>
+      <div class="sl"><label for="sChR">Tørrkjølere per rekke</label><output id="oChR">2</output><input id="sChR" type="range" min="1" max="12" step="1" value="2"></div>
+      <div class="row two"><button id="bCh" aria-pressed="true">Vis tørrkjølere</button><button id="bRoof" aria-pressed="true">Kjølere på taket (stablet)</button></div>
+    </details>
+    <details class="grp"><summary>Stabling i høyden</summary>
+      <div class="sl"><label for="sLev">Stabling i høyden (etasjer)</label><output id="oLev">1</output><input id="sLev" type="range" min="1" max="3" step="1" value="1"></div>
+      <div class="row two"><button id="oFunc" aria-pressed="true">Samlet: IT for seg, kjøling for seg</button><button id="oUnit" aria-pressed="false">Per enhet</button></div>
+      <div class="sl"><label for="sStacks">Antall stabelreoler</label><output id="oStacks">1</output><input id="sStacks" type="range" min="1" max="4" step="1" value="1"></div>
+      <div class="sl"><label for="sStackGap">Manøvreringsrom mellom reolene</label><output id="oStackGap">14 m</output><input id="sStackGap" type="range" min="4" max="40" step="1" value="14"></div>
+      <p class="note">Gjelder når etasjer er 2 eller 3. Med 1 etasje står enhetene på bakken.</p>
+      <button id="bDemo" style="width:100%;margin-top:8px">Demo: ta ut en container med heis og vinsj</button>
+    </details>
+  </div>
+  <details class="grp" data-steps="3"><summary>Logistikk: vei, gjerde og vogntog</summary>
+    <div class="row two"><button id="rpFront" aria-pressed="true">Vei foran enhetene</button><button id="rpMid" aria-pressed="false">Midtvei mellom to rekker</button></div>
+    <div class="row two"><button id="bTight" aria-pressed="true">Legg veien inntil enhetene</button><button id="bOuter" aria-pressed="false">Vei ytterst på tomta</button></div>
+    <div class="row"><button id="reLoop" aria-pressed="false">Sløyfe</button><button id="reCircle" aria-pressed="true">Snuplass</button><button id="reHammer" aria-pressed="false">Vendehammer</button></div>
+    <div class="sl"><label for="sRoad">Veibredde (4–6 m)</label><output id="oRoad">6 m</output><input id="sRoad" type="range" min="4" max="6" step="0.5" value="6"></div>
+    <div class="row two"><button id="bFence" aria-pressed="true">Gjerde</button><button id="bTurn">Demo: vogntog snur</button></div>
+  </details>
+  <details class="grp" data-steps="3"><summary>Kraft: trafo, aggregat og diesel</summary>
+    <div class="sl"><label for="sTrD">Trafo foran enhetene (utenfor gjerdet)</label><output id="oTrD">10 m</output><input id="sTrD" type="range" min="4" max="40" step="1" value="10"></div>
+    <div class="sl"><label for="sTrG">Trafoer per gruppe</label><output id="oTrG">3</output><input id="sTrG" type="range" min="1" max="3" step="1" value="3"></div>
+    <div class="row two"><button id="tCompact" aria-pressed="true">Kompakt aggregat</button><button id="tCont" aria-pressed="false">40 fots container</button></div>
+    <div class="row two"><button id="gaRow" aria-pressed="true">Aggregater samlet</button><button id="gaUnit" aria-pressed="false">Aggregat ved hver enhet</button></div>
+    <div id="genUnitCtl" hidden>
+    <div class="sl"><label for="sGD">Aggregat: avstand fra kraftcontaineren</label><output id="oGD">4 m</output><input id="sGD" type="range" min="1" max="20" step="0.5" value="4"></div>
+    <div class="sl"><label for="sGA">Aggregat: flytt langs enheten</label><output id="oGA">1 m</output><input id="sGA" type="range" min="-8" max="34" step="0.5" value="1"></div>
+    <div class="sl"><label for="sGR">Aggregat: rotasjon</label><output id="oGR">0°</output><input id="sGR" type="range" min="0" max="345" step="15" value="0"></div>
+  </div>
+    <div class="row two"><button id="gU" aria-pressed="true">Ett aggregat per enhet</button><button id="gC" aria-pressed="false">Felles 4+1 × 4 MVA</button></div>
+    <div class="sl"><label for="sFuel">Lagertank, driftstid ved full last</label><output id="oFuel">24 t</output><input id="sFuel" type="range" min="0" max="72" step="2" value="24"></div>
+    <div class="sl"><label for="sStack">Pipehøyde over terreng</label><output id="oStack">10 m</output>
+    <input id="sStack" type="range" min="6" max="20" step="0.5" value="10"></div>
+  </details>
+  <details class="grp" data-steps="3,5"><summary>Avstander, brann og støy</summary>
+    <div class="sl"><label for="sDist">Avstand fra anlegget</label><output id="oDist">12 m</output>
+    <input id="sDist" type="range" min="2" max="80" step="1" value="12"></div>
+    <p class="note" id="distNote">8 m eller mer: ingen brannvegg nødvendig etter preakseptert ytelse.</p>
+    <div class="sl"><label for="sNb">Avstand til nabobygg</label><output id="oNb">30 m</output><input id="sNb" type="range" min="4" max="100" step="1" value="30"></div>
+    <div class="row two"><button id="bZone" aria-pressed="true">Brann- og støysoner</button></div>
+  </details>
+  <details class="grp" data-steps="*"><summary>Om modellen og kilder</summary>
+    <div id="iBody"><p>Farge viser funksjon, ikke merkevare. Under hvert lag ser du hva som er publisert og hva modellen antar.</p></div>
+    <div class="src" id="iSrc"></div>
+  </details>
+</aside>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {TransformControls} from 'three/addons/controls/TransformControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const $=id=>document.getElementById(id);
+const wrap=$('view'), labelsEl=$('labels');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3=THREE.Vector3;
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setClearColor(0,0);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+wrap.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(36,1,0.3,5000);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.49; controls.minDistance=3; controls.maxDistance=2800; controls.autoRotateSpeed=0.6;
+scene.add(new THREE.HemisphereLight(0xffffff,0x3a3f3d,0.6));
+const sun=new THREE.DirectionalLight(0xffffff,1.6); sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
+Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,near:1,far:260}); sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.04;
+scene.add(sun,sun.target);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.ShadowMaterial({opacity:0.2}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+const grid=new THREE.GridHelper(600,60,0x7d8784,0x7d8784); grid.material.transparent=true; grid.material.opacity=0.18; grid.position.y=0.002; scene.add(grid);
+const world=new THREE.Group(); scene.add(world);
+
+/* ---------- textures ---------- */
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];}
+function tx(c,rep){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;}return t;}
+function doorTex(){const [c,g]=cv(192,640);g.fillStyle='#202325';g.fillRect(0,0,192,640);g.fillStyle='#2c3033';g.fillRect(0,0,192,16);g.fillRect(0,616,192,24);g.fillRect(0,0,10,640);g.fillRect(182,0,10,640);
+  g.fillStyle='#0f1112';for(let y=26;y<606;y+=6)for(let x=18;x<176;x+=6)g.fillRect(x,y,3,3);g.fillStyle='#5a5f62';g.fillRect(160,270,6,70);return tx(c);}
+function rearTex(){const [c,g]=cv(192,640),[e,ge]=cv(192,640);g.fillStyle='#141618';g.fillRect(0,0,192,640);ge.fillStyle='#000';ge.fillRect(0,0,192,640);
+  let y=18;while(y<610){const u=[10,10,10,20,20,30][Math.floor(rnd()*6)];if(rnd()<0.85){g.fillStyle=rnd()<0.5?'#2a2e31':'#33373a';g.fillRect(12,y,168,u-2);
+    g.fillStyle='#1c1f21';for(let x=20;x<120;x+=8)g.fillRect(x,y+2,4,u-6);const cols=['#3ee08f','#3ee08f','#4aa3ff','#ffb547'];
+    for(let k=0;k<3;k++){ge.fillStyle=cols[Math.floor(rnd()*4)];ge.fillRect(140+k*10,y+3,4,3);}}y+=u;}return [tx(c),tx(e)];}
+function corrTex(){const [c,g]=cv(128,128);for(let x=0;x<128;x++){const v=Math.round(212+34*Math.sin(x/128*Math.PI*4));g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,0,1,128);}return tx(c,true);}
+function fanTex(){const [c,g]=cv(256,256);g.fillStyle='#24272a';g.fillRect(0,0,256,256);g.fillStyle='#16181a';g.beginPath();g.arc(128,128,112,0,7);g.fill();
+  g.strokeStyle='#4a4f53';g.lineWidth=3;for(let r=24;r<112;r+=14){g.beginPath();g.arc(128,128,r,0,7);g.stroke();}
+  for(let a=0;a<8;a++){g.beginPath();g.moveTo(128,128);g.lineTo(128+110*Math.cos(a*Math.PI/4),128+110*Math.sin(a*Math.PI/4));g.stroke();}
+  g.fillStyle='#3a3f43';g.beginPath();g.arc(128,128,20,0,7);g.fill();return tx(c,true);}
+
+function panelTex(){const [c,g]=cv(128,512);g.fillStyle='#d5d9d6';g.fillRect(0,0,128,512);g.strokeStyle='#9aa09c';g.lineWidth=3;g.strokeRect(4,4,120,504);
+  for(const y of[150,330]){g.beginPath();g.moveTo(4,y);g.lineTo(124,y);g.stroke();}
+  g.fillStyle='#2a2e31';g.fillRect(30,40,68,40);g.fillStyle='#3ee08f';g.fillRect(36,48,30,8);g.fillStyle='#55595c';for(const y of[230,420])g.fillRect(104,y,8,46);
+  [['#3ee08f',30],['#e0413e',50],['#ffb547',70]].forEach(([col,x])=>{g.fillStyle=col;g.beginPath();g.arc(x,108,6,0,7);g.fill();});return tx(c);}
+function upsTex(){const [c,g]=cv(128,512);g.fillStyle='#2b2f33';g.fillRect(0,0,128,512);g.fillStyle='#1b1e21';for(let y=200;y<500;y+=8)g.fillRect(14,y,100,4);
+  g.fillStyle='#0d1f2a';g.fillRect(24,50,80,56);g.fillStyle='#4aa3ff';g.fillRect(30,58,50,6);g.fillRect(30,72,36,6);g.fillStyle='#3ee08f';g.fillRect(30,86,20,6);return tx(c);}
+function batTex(){const [c,g]=cv(256,512);g.fillStyle='#1d2023';g.fillRect(0,0,256,512);
+  for(let r=0;r<6;r++)for(let k=0;k<4;k++){const x=10+k*61,y=12+r*82;g.fillStyle='#3a3f44';g.fillRect(x,y,55,70);g.fillStyle='#c33a2f';g.fillRect(x+8,y+4,8,6);g.fillStyle='#111';g.fillRect(x+38,y+4,8,6);}return tx(c);}
+function hxTex(){const [c,g]=cv(256,64);for(let x=0;x<256;x+=4){g.fillStyle=x%8?'#9aa3a8':'#7d868b';g.fillRect(x,0,4,64);}return tx(c);}
+const std=(color,metalness=.4,roughness=.5,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra});
+const corr=corrTex(), fan=fanTex();
+const M={
+  frame:std(0x2b2e31,.6,.42), rackSide:std(0x1a1c1e,.3,.6), rackTop:std(0x24272a,.3,.55),
+  tray:std(0xb9bec2,.85,.32), bus:std(0x8e9398,.7,.38), box:std(0x16181a,.3,.5),
+  red:std(0xc33a2f,.3,.45), blue:std(0x2f6fd0,.3,.45), yellow:std(0xd5ad33,.2,.5), grey:std(0x6d7276,.5,.45), black:std(0x0f1011,.2,.7),
+  led:new THREE.MeshBasicMaterial({color:0x3ee08f}),
+  glass:new THREE.MeshPhysicalMaterial({color:0xd6ecf3,roughness:.06,metalness:0,transparent:true,opacity:.17,side:THREE.DoubleSide,depthWrite:false,envMapIntensity:1.3}),
+  doorGlass:new THREE.MeshPhysicalMaterial({color:0x1e272b,roughness:.1,metalness:.1,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}),
+  skin:new THREE.MeshStandardMaterial({color:0xdfe3df,metalness:0,roughness:.8,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}),
+  roof:new THREE.MeshStandardMaterial({color:0xdfe3df,metalness:0,roughness:.8,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}),
+  slab:std(0xc9cdc9,0,.9), person:std(0xd9dcd8,0,.7),
+  it:std(0x30353a,.45,.55,{map:corr}), power:std(0xa39b8c,.4,.55,{map:corr}), cool:std(0xb7c6cf,.4,.5,{map:corr}),
+  gen:std(0x566049,.4,.55,{map:corr}), up:std(0x5b6168,.45,.55,{map:corr}),
+  coolFlat:std(0xb7c6cf,.4,.5), fanTop:std(0xffffff,.3,.6,{map:fan}), louver:std(0x3b3f43,.5,.5),
+  front:std(0xffffff,.35,.55,{map:doorTex()})
+};
+Object.assign(M,{floor:std(0x3a3e41,.2,.8),lamp:new THREE.MeshBasicMaterial({color:0xf4f7f5}),trafo:std(0x59646b,.5,.45),olive:std(0x5d6650,.4,.5),hx:std(0xffffff,.6,.4,{map:hxTex()}),panelBody:std(0xd5d9d6,.3,.6)});
+M.rear=[0,1,2].map(()=>{const [m,e]=rearTex();return std(0xffffff,.3,.6,{map:m,emissive:0xffffff,emissiveMap:e,emissiveIntensity:1.4});});
+const rackMats=[M.rackSide,M.rackSide,M.rackTop,M.rackSide,M.front,M.rear[0]];
+const cduMats=[M.coolFlat,M.coolFlat,M.rackTop,M.coolFlat,M.coolFlat,M.coolFlat];
+const nvlMats=[M.rackSide,M.rackSide,M.rackTop,M.rackSide,M.front,M.rear[1]], stdMats=[M.rackSide,M.rackSide,M.rackTop,M.rackSide,M.front,M.rear[2]];
+const swFront=std(0xffffff,.3,.6,{map:panelTex()}), upsBody=std(0x2b2f33,.3,.55), batBody=std(0x1d2023,.3,.6);
+const swMats=[M.panelBody,M.panelBody,M.panelBody,M.panelBody,swFront,M.panelBody];
+const upsMats=[upsBody,upsBody,upsBody,upsBody,std(0xffffff,.3,.55,{map:upsTex()}),upsBody];
+const batMats=[batBody,batBody,batBody,batBody,std(0xffffff,.3,.6,{map:batTex()}),batBody];
+
+/* ---------- helpers ---------- */
+function mesh(geo,mat,p,x=0,y=0,z=0,sh=true){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=sh;m.receiveShadow=sh;p.add(m);return m;}
+const box=(w,h,d,mat,p,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),mat,p,x,y,z);
+function bar(p,x0,y0,z0,x1,y1,z1,t=0.07,mat=M.frame){return box(Math.max(Math.abs(x1-x0),t),Math.max(Math.abs(y1-y0),t),Math.max(Math.abs(z1-z0),t),mat,p,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2);}
+function cylX(p,r,len,mat,x,y,z){const m=mesh(new THREE.CylinderGeometry(r,r,len,14),mat,p,x,y,z);m.rotation.z=Math.PI/2;return m;}
+function cylY(p,r,y0,y1,mat,x,z){return mesh(new THREE.CylinderGeometry(r,r,y1-y0,14),mat,p,x,(y0+y1)/2,z);}
+function cylZ(p,r,len,mat,x,y,z){const m=mesh(new THREE.CylinderGeometry(r,r,len,14),mat,p,x,y,z);m.rotation.x=Math.PI/2;return m;}
+function plane(w,h,mat,p,x,y,z,rx=0,ry=0){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,0);m.renderOrder=2;p.add(m);return m;}
+function grp(p,x=0,y=0,z=0,ry=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;p.add(g);return g;}
+// box with UVs in metres so corrugation and fans tile at true size
+function mGeo(w,h,d,tile=0.6,topTile){const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv,sz=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+  for(let f=0;f<6;f++){const t=(f===2&&topTile)?topTile:tile;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,uv.getX(i)*sz[f][0]/t,uv.getY(i)*sz[f][1]/t);}}return g;}
+// ISO container: length along x
+const ISO={f20:6.058,f40:12.192,f45:13.716,W:2.438,HC:2.896};
+function lift(o,dy,dx=0,dz=0){o.userData.p0=o.position.clone();o.userData.d=new V3(dx,dy,dz);cur.lifts.push(o);return o;}
+// movable elements: registered during build, wrapped in a pivot at their centre so they can be moved and rotated
+function mov(list,g,key,name){const m={g,key,name};list.push(m);return m;}
+function applyMovs(host,list,L){host.updateMatrixWorld(true);const mv=(L.opts&&L.opts.moves)||{};
+  for(const m of list){const h=m.host||host;h.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(m.g);if(bb.isEmpty())continue;const c=h.worldToLocal(bb.getCenter(new V3()));c.y=0;
+    const pv=new THREE.Group();pv.position.copy(c);h.add(pv);pv.updateMatrixWorld(true);pv.attach(m.g);pv.userData.mov=m;pv.userData.movL=L;m.pv=pv;m.c0=c.clone();
+    if(m.g.userData.p0)m.g.userData.p0=m.g.position.clone();
+    const o=mv[m.key]||(m.part&&m.key.includes(':')&&!m.key.startsWith('c:')?mv['c:'+m.key.split(':')[1]]:null);if(o){pv.position.x+=o.dx;pv.position.z+=o.dz;pv.rotation.y=o.r||0;if(o.mx)pv.scale.x=-1;if(o.mz)pv.scale.z=-1;}}}
+// module/container shell: floor, walls, roof, frame, end doors. Roof and +z wall are removed in section view.
+function shell(p,L,W,H,mat,x,y,z,ry=0,o={}){if(cur&&cur.light){const g=grp(p,x,y,z,ry);mesh(mGeo(L,H,W),mat,g,0,H/2,0);return g;}
+  const g=grp(p,x,y,z,ry),t=0.05,hw=H-0.15,yc=0.15+hw/2;
+  mesh(new THREE.BoxGeometry(L,0.15,W),M.black,g,0,0.075,0);
+  mesh(mGeo(L,hw,t),mat,g,0,yc,-W/2+t/2); mesh(mGeo(t,hw,W),mat,g,-L/2+t/2,yc,0);
+  const fr=mesh(mGeo(L,hw,t),mat,g,0,yc,W/2-t/2), rf=mesh(mGeo(L,t,W),mat,g,0,H-t/2,0); cur.cut.push(fr,rf);
+  if(o.frame!==false){const e=0.06;for(const sz of[-1,1]){bar(g,-L/2,H-e,sz*(W/2-e),L/2,H-e,sz*(W/2-e),0.12);for(const sx of[-1,1])bar(g,sx*(L/2-e),0,sz*(W/2-e),sx*(L/2-e),H,sz*(W/2-e),0.12);}
+    for(const sx of[-1,1])bar(g,sx*(L/2-e),H-e,-W/2,sx*(L/2-e),H-e,W/2,0.12);}
+  if(o.cast)for(const sx of[-1,1])for(const sy of[0,1])for(const sz of[-1,1])box(0.18,0.13,0.18,M.black,g,sx*(L/2-0.07),sy?H-0.06:0.06,sz*(W/2-0.07));
+  if(o.doors!==false){const w=W/2-0.03,h=H-0.25;for(const hz of[1,-1]){const piv=grp(g,L/2+0.03,0.12,hz*(W/2-0.02)),lf=grp(piv,0,0,-hz*w/2);
+      mesh(mGeo(0.05,h,w),mat,lf,0,h/2,0);for(const zz of[-0.3,0.3])cylY(lf,0.02,0.1,h-0.1,M.grey,0.04,zz*w);cur.doors.push({piv,dir:-hz});}}
+  else mesh(mGeo(t,hw,W),mat,g,L/2-t/2,yc,0);
+  if(o.inside){const ig=grp(g,0,0.15,0);o.inside(ig,L-2*t,W-2*t,H-0.3);if(o.explode!==false)lift(ig,H*0.95);}
+  if(o.explode!==false){lift(rf,H*2.1);lift(fr,0,0,W*0.9);}
+  return g;}
+function container(p,L,mat,x,y,z,ry=0,inside,W=ISO.W,H=ISO.HC){return shell(p,L,W,H,mat,x,y,z,ry,{cast:true,inside});}
+function drycooler(p,L,W,H,x,y,z,ry=0){if(cur&&cur.light){const g=grp(p,x,y,z,ry);g.userData.noise='dc';mesh(mGeo(L,H,W,0.6,1.4),[M.coolFlat,M.coolFlat,M.fanTop,M.coolFlat,M.coolFlat,M.coolFlat],g,0,H/2,0);return g;}
+  const g=grp(p,x,y,z,ry),leg=0.6;g.userData.noise='dc';
+  for(const sx of[-1,1])for(const sz of[-1,1])bar(g,sx*(L/2-0.1),0,sz*(W/2-0.1),sx*(L/2-0.1),leg,sz*(W/2-0.1),0.1);
+  mesh(mGeo(L,H-leg,W,0.6,1.4),[M.coolFlat,M.coolFlat,M.fanTop,M.coolFlat,M.coolFlat,M.coolFlat],g,0,leg+(H-leg)/2,0);return g;}
+function fanDeck(p,L,W,y,x,z){mesh(mGeo(L,0.5,W,0.6,1.4),[M.coolFlat,M.coolFlat,M.fanTop,M.coolFlat,M.coolFlat,M.coolFlat],p,x,y+0.25,z);}
+function tower(p,x,y,z){box(3,2.2,2.3,M.coolFlat,p,x,y+1.1,z);cylY(p,0.95,y+2.2,y+2.75,M.coolFlat,x,z);mesh(new THREE.CylinderGeometry(0.85,0.85,0.02,24),M.fanTop,p,x,y+2.76,z);}
+function genset(p,L,x,z,ry=0){const g=container(p,L,M.gen,x,0,z,ry,gensetInterior);cylY(g,0.18,ISO.HC,ISO.HC+1.6,M.grey,-L/4,0);cylY(g,0.18,ISO.HC,ISO.HC+1.6,M.grey,L/4,0);return g;}
+function rackRow(p,n,x0,z,face,mats=rackMats,w=0.6,d=1.2,h=2.2){const im=new THREE.InstancedMesh(new THREE.BoxGeometry(w,h,d),mats,n),o=new THREE.Object3D();
+  for(let i=0;i<n;i++){o.position.set(x0+w/2+i*w,h/2,z);o.rotation.y=face>0?0:Math.PI;o.updateMatrix();im.setMatrixAt(i,o.matrix);}im.castShadow=im.receiveShadow=true;p.add(im);return im;}
+function hall(p,L,W,H,x,z,skins){const g=grp(p,x,0,z),n=Math.max(2,Math.round(L/6));
+  for(let i=0;i<=n;i++){const xx=-L/2+i*L/n;for(const s of[-1,1])bar(g,xx,0,s*W/2,xx,H,s*W/2,0.3);bar(g,xx,H,-W/2,xx,H,W/2,0.25);}
+  for(const s of[-1,1])bar(g,-L/2,H,s*W/2,L/2,H,s*W/2,0.25);
+  skins.push(plane(L,H,M.skin,g,0,H/2,W/2),plane(L,H,M.skin,g,0,H/2,-W/2),plane(W,H,M.skin,g,-L/2,H/2,0,0,Math.PI/2),plane(W,H,M.skin,g,L/2,H/2,0,0,Math.PI/2),plane(L,W,M.roof,g,0,H,0,-Math.PI/2));
+  const s=mesh(new THREE.BoxGeometry(L+0.6,0.04,W+0.6),M.slab,g,0,0.02,0);s.castShadow=false;return g;}
+function person(p,x,z){const g=grp(p,x,0,z),m=M.person,dk=M.rackSide;
+  for(const s of[-1,1]){box(0.11,0.08,0.27,dk,g,s*0.1,0.04,0.03);mesh(new THREE.CylinderGeometry(0.06,0.075,0.88,10),m,g,s*0.1,0.52,0);
+    const a=mesh(new THREE.CylinderGeometry(0.04,0.05,0.62,8),m,g,s*0.235,1.14,0);a.rotation.z=s*0.06;mesh(new THREE.SphereGeometry(0.045,8,6),m,g,s*0.25,0.8,0);}
+  box(0.34,0.16,0.2,m,g,0,1.0,0);mesh(new THREE.CylinderGeometry(0.19,0.16,0.48,12),m,g,0,1.24,0).scale.z=0.6;box(0.44,0.08,0.22,m,g,0,1.46,0);
+  mesh(new THREE.CylinderGeometry(0.05,0.055,0.09,8),m,g,0,1.53,0);mesh(new THREE.SphereGeometry(0.115,14,10),m,g,0,1.685,0).scale.set(0.85,1,0.95);return g;}
+// dimension lines
+function dim(D,x0,z0,x1,z1,y,text){const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz);if(len<0.05)return;
+  const ml=new THREE.Mesh(new THREE.BoxGeometry(len,0.04,0.04),M.dim);ml.position.set((x0+x1)/2,y,(z0+z1)/2);ml.rotation.y=-Math.atan2(dz,dx);D.add(ml);
+  for(const [x,z] of[[x0,z0],[x1,z1]]){const t=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.6,0.05),M.dim);t.position.set(x,y,z);D.add(t);}
+  label(D,text,(x0+x1)/2,y+0.2,(z0+z1)/2,'dim');const an=anchors[anchors.length-1];an.grp=D;if(D.userData.sup)an.supA=true;}
+function dimV(D,x,z,y0,y1,text){const ml=new THREE.Mesh(new THREE.BoxGeometry(0.04,y1-y0,0.04),M.dim);ml.position.set(x,(y0+y1)/2,z);D.add(ml);
+  for(const y of[y0,y1]){const t=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.05,0.05),M.dim);t.position.set(x,y,z);D.add(t);}label(D,text,x,(y0+y1)/2,z,'dim');const an=anchors[anchors.length-1];an.grp=D;if(D.userData.sup)an.supA=true;}
+function dimGroup(p,sup){const D=grp(p);D.visible=showDims;D.userData.sup=!!sup;cur.dimGroups.push(D);return D;}
+const mm=v=>String(Math.round(v*100)/100).replace('.',',')+' m';
+// swept path for an articulated semi (tractor wheelbase 3,8 m, kingpin 0,5 m ahead of drive axle, trailer kingpin–axle 8,3 m)
+// poses are simulated forward; the result is rasterised into a canvas so overlapping footprints form one clean envelope
+const VEH={wb:3.8,fo:1.45,ro:0.9,w:2.55,kp:0.5,lt:8.3,tfo:1.6,tlen:13.9};
+function simTruck(x,z,th,cmds,step=0.2){let psi=th;const P=[{x,z,th,psi}],e=VEH.kp,Lt=VEH.lt;
+  for(const c of cmds){const rv=c[0]==='S'?c[1]<0:c[3]===-1,curv=c[0]==='S'?0:Math.sign(c[2])/c[1]*(rv?-1:1),len=c[0]==='S'?Math.abs(c[1]):c[1]*Math.abs(c[2]),n=Math.max(1,Math.ceil(len/step)),ds=(rv?-1:1)*len/n;
+    for(let i=0;i<n;i++){const dth=curv*ds;psi+=(Math.sin(th-psi)*ds+e*Math.cos(th-psi)*dth)/Lt;x+=Math.cos(th+dth/2)*ds;z+=Math.sin(th+dth/2)*ds;th+=dth;P.push({x,z,th,psi});}}
+  return P;}
+function truckCorners(p){const c=Math.cos(p.th),s2=Math.sin(p.th),w=VEH.w/2,kx=p.x+c*VEH.kp,kz=p.z+s2*VEH.kp,c2=Math.cos(p.psi),s3=Math.sin(p.psi);
+  const rect=(ox,oz,cc,ss,f,b)=>[[f,w],[f,-w],[-b,-w],[-b,w]].map(([a,d])=>[ox+cc*a-ss*d,oz+ss*a+cc*d]);
+  return {tr:rect(p.x,p.z,c,s2,VEH.wb+VEH.fo,VEH.ro),tl:rect(kx,kz,c2,s3,VEH.tfo,VEH.tlen-VEH.tfo)};}
+function sweptMesh(par,poses,text){const segs=Array.isArray(poses[0])?poses:[poses];poses=segs.flat();let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const fp=poses.map(truckCorners);
+  for(const f of fp)for(const q of[...f.tr,...f.tl]){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
+  x0-=1;z0-=1;x1+=1;z1+=1;const ppm=Math.min(8,1400/Math.max(x1-x0,z1-z0)),W=Math.ceil((x1-x0)*ppm),H=Math.ceil((z1-z0)*ppm);
+  const A=document.createElement('canvas');A.width=W;A.height=H;const a=A.getContext('2d');a.fillStyle='#000';
+  const poly=(g,pts)=>{g.beginPath();pts.forEach(([x,z],i)=>{const px=(x-x0)*ppm,pz=(z-z0)*ppm;i?g.lineTo(px,pz):g.moveTo(px,pz);});g.closePath();};
+  for(const f of fp){poly(a,f.tr);a.fill();poly(a,f.tl);a.fill();}
+  const src=a.getImageData(0,0,W,H).data,C=document.createElement('canvas');C.width=W;C.height=H;const g=C.getContext('2d'),img=g.createImageData(W,H),d=img.data;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(src[i+3]<128)continue;
+    const edge=x<2||y<2||x>W-3||y>H-3||src[i+3-8]<128||src[i+3+8]<128||src[i+3-8*W]<128||src[i+3+8*W]<128;d[i]=edge?190:226;d[i+1]=edge?96:146;d[i+2]=edge?20:52;d[i+3]=edge?245:80;}
+  g.putImageData(img,0,0);
+  // centre path of drive axle, dashed, and vehicle outline at start and end
+  g.strokeStyle='rgba(120,60,10,.9)';g.lineWidth=Math.max(1,ppm*0.12);g.setLineDash([ppm*0.8,ppm*0.6]);for(const sg of segs){g.beginPath();sg.forEach((p,i)=>{const px=(p.x-x0)*ppm,pz=(p.z-z0)*ppm;i?g.lineTo(px,pz):g.moveTo(px,pz);});g.stroke();}g.setLineDash([]);
+  for(const sg of segs)for(const p of[sg[0],sg[sg.length-1]]){const f=truckCorners(p);poly(g,f.tr);g.stroke();poly(g,f.tl);g.stroke();}
+  const tex=new THREE.CanvasTexture(C);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,0.07,(z0+z1)/2);m.renderOrder=4;par.add(m);
+  if(text){label(par,text,(x0+x1)/2,0.8,(z0+z1)/2);const an=anchors[anchors.length-1];an.grp=par;if(par.userData.supS)an.supA=true;}
+  return {mesh:m,fp,box:[x0,z0,x1,z1]};}
+// vehicles: EU tractor unit, tank semi-trailer, 45 ft container chassis (overall ≤ 16,5 m, width 2,55 m)
+const MV={cab:std(0xe9ecea,.35,.35),glass:std(0x1a2228,.6,.12),tire:std(0x121314,0,.92),hub:std(0xb8bcbf,.75,.3),wL:new THREE.MeshBasicMaterial({color:0xfdfbe8}),rL:new THREE.MeshBasicMaterial({color:0xd23a2e}),tank:std(0xdfe2e0,.65,.28)};
+function wheel(p,x,z,dual){const w=dual?0.62:0.36;cylZ(p,0.51,w,MV.tire,x,0.51,z);cylZ(p,0.27,w+0.04,MV.hub,x,0.51,z);}
+function tractor(p,x,z){const g=grp(p,x,0,z);box(5.9,0.3,0.9,M.black,g,-0.3,0.95,0);
+  box(2.25,2.55,2.5,MV.cab,g,1.75,2.4,0);box(0.04,1.05,2.2,MV.glass,g,2.89,3.0,0);for(const s of[-1,1]){box(1.1,0.75,0.04,MV.glass,g,2.15,3.05,s*1.26);box(0.15,0.3,0.12,M.black,g,2.95,3.0,s*1.4);}
+  box(0.06,0.85,1.5,M.grey,g,2.9,1.75,0);box(0.3,0.45,2.5,M.black,g,2.82,0.75,0);for(const s of[-1,1])box(0.03,0.16,0.3,MV.wL,g,2.98,0.95,s*0.95);
+  box(0.9,0.35,2.4,MV.cab,g,0.25,3.6,0);for(const s of[-1,1]){cylX(g,0.3,1.2,MV.hub,0.25,0.85,s*1.0);}
+  box(1.0,0.1,1.0,M.grey,g,-1.6,1.25,0);wheel(g,2.0,1.05,false);wheel(g,2.0,-1.05,false);for(const xx of[-1.2,-2.5])for(const s of[-1,1])wheel(g,xx,s*0.95,true);
+  for(const s of[-1,1])box(2.0,0.08,0.7,M.black,g,-1.85,1.15,s*0.95);return g;}
+function tankTrailerParts(T,dx){const len=12.4,tx=-1.0-len/2+dx,tg=new THREE.CylinderGeometry(1,1,len-1.2,32).rotateZ(Math.PI/2).scale(1,1,1.2);
+  const t=new THREE.Mesh(tg,MV.tank);t.position.set(tx,2.3,0);t.castShadow=true;T.add(t);
+  for(const e of[-1,1]){const d=new THREE.Mesh(new THREE.SphereGeometry(1,24,12).scale(0.4,1,1.2),MV.tank);d.position.set(tx+e*(len-1.2)/2,2.3,0);d.castShadow=true;T.add(d);}
+  for(let i=0;i<5;i++)cylY(T,0.28,3.25,3.38,MV.hub,tx-4.6+i*2.3,0);box(len-1.6,0.04,0.45,M.grey,T,tx,3.33,0);
+  for(const xx of[tx-5,tx+5]){cylY(T,0.025,3.33,4.2,M.ypipe,xx,0.25);}box(len-1.6,0.04,0.04,M.ypipe,T,tx,4.2,0.25);
+  box(len,0.25,1.0,M.black,T,tx,1.2,0);box(1.1,0.95,2.3,M.panelBody,T,tx+1.6,0.95,0);for(const xx of[tx-1.4,tx-2.7,tx-4.0])for(const s2 of[-1,1])wheel(T,xx,s2*0.95,true);
+  box(0.15,0.4,2.5,M.black,T,tx-len/2,0.75,0);for(const s2 of[-1,1]){box(0.04,0.15,0.3,MV.rL,T,tx-len/2-0.08,0.8,s2*1.0);box(0.12,0.9,0.12,M.grey,T,-2.6+dx,0.6,s2*0.8);}}
+function fuelTruck(p,x,z){const T=tractor(p,x,z);tankTrailerParts(T,0);return T;}
+function containerTruck(p,x,z){const T=tractor(p,x,z),len=13.9,tx=-1.0-len/2;for(const s of[-1,1])box(len,0.3,0.2,M.black,T,tx,1.2,s*0.5);
+  for(let i=0;i<8;i++)box(0.15,0.15,2.45,M.black,T,tx-len/2+0.6+i*1.8,1.3,0);for(const xx of[tx-4.0,tx-5.3,tx-6.6])for(const s of[-1,1])wheel(T,xx,s*0.95,true);
+  for(const s of[-1,1]){box(0.04,0.15,0.3,MV.rL,T,tx-len/2-0.05,0.85,s*1.0);box(0.12,0.9,0.12,M.grey,T,-2.6,0.6,s*0.8);}return T;}
+const rep=(t,n)=>Array(n).fill(t);
+function instBoxes(p,w,h,d,mat,arr){if(!arr.length)return;const im=new THREE.InstancedMesh(new THREE.BoxGeometry(w,h,d),mat,arr.length),o=new THREE.Object3D();arr.forEach((a,i)=>{o.position.set(a[0],a[1],a[2]);o.updateMatrix();im.setMatrixAt(i,o.matrix);});im.castShadow=true;p.add(im);return im;}
+function instCylY(p,r,h,mat,arr){if(!arr.length)return;const im=new THREE.InstancedMesh(new THREE.CylinderGeometry(r,r,h,10),mat,arr.length),o=new THREE.Object3D();arr.forEach((a,i)=>{o.position.set(a[0],a[1],a[2]);o.updateMatrix();im.setMatrixAt(i,o.matrix);});p.add(im);return im;}
+M.dim=new THREE.MeshBasicMaterial({color:0x0b6e4f});M.tp=std(0x2348c8,.35,.45);M.sp=std(0xeef0ee,.3,.55);M.ypipe=std(0xf2b51e,.3,.45);
+const TYPES={tp:{w:.6,d:1.2,h:2.2,m:M.tp},sp:{w:1.2,d:1.2,h:2.2,m:M.sp},nvl:{w:.6,d:1.07,h:2.24,m:nvlMats},std:{w:.6,d:1.2,h:2.0,m:stdMats},cdu:{w:.6,d:1.2,h:2.0,m:cduMats},irc:{w:.3,d:1.2,h:2.0,m:cduMats},
+  sw:{w:.8,d:.8,h:2.2,m:swMats},ups:{w:.8,d:.9,h:2.0,m:upsMats},bat:{w:1.0,d:.6,h:1.9,m:batMats}};
+// a line-up of cabinets: rear plane at zBack, fronts toward face
+function lineup(p,items,x0,zBack,face){const pos={};let x=x0;for(const t of items){const T=TYPES[t];(pos[t]=pos[t]||[]).push(x+T.w/2);x+=T.w;}
+  const RG=grp(p);if(cur)(cur.racks=cur.racks||[]).push({piv:RG,k:((cur.racks.length*3)%8)/7});p=RG;
+  const o=new THREE.Object3D();for(const t in pos){const T=TYPES[t],im=new THREE.InstancedMesh(new THREE.BoxGeometry(T.w,T.h,T.d),T.m,pos[t].length);
+    pos[t].forEach((xx,i)=>{o.position.set(xx,T.h/2,zBack+face*T.d/2);o.rotation.set(0,face>0?0:Math.PI,0);o.updateMatrix();im.setMatrixAt(i,o.matrix);});im.castShadow=im.receiveShadow=true;p.add(im);}
+  return {x1:x,pos};}
+function floor(g,L,W){const f=mesh(new THREE.BoxGeometry(L,0.02,W),M.floor,g,0,0.01,0);f.castShadow=false;}
+function lamp(g,L,H,z=0){const m=new THREE.Mesh(new THREE.BoxGeometry(L*0.8,0.02,0.06),M.lamp);m.position.set(0,H-0.02,z);g.add(m);}
+function itInterior(g,L,W,H,rows){floor(g,L,W);const top=Math.min(H-0.12,2.62);
+  for(const r of rows){const zB=r.zBack??(-W/2+0.1),f=r.face??1,x0=r.x0??(-L/2+0.3),{x1,pos}=lineup(g,r.items,x0,zB,f),xm=(x0+x1)/2,len=x1-x0;
+    box(len,0.02,0.4,M.tray,g,xm,top,zB+f*0.55);for(const e of[-1,1])box(len,0.06,0.01,M.tray,g,xm,top+0.03,zB+f*0.55+e*0.2);
+    cylX(g,0.045,len,M.red,xm,top-0.14,zB+f*0.12);cylX(g,0.045,len,M.blue,xm,top-0.14,zB+f*0.25);
+    const bz=zB+f*1.02;box(len,0.1,0.14,M.bus,g,xm,top-0.05,bz);if(pos.nvl)instBoxes(g,0.18,0.24,0.14,M.box,pos.nvl.map(x=>[x,top-0.25,bz]));}
+  lamp(g,L,H);}
+function trafo(p,x,z,s=1){const g=grp(p,x,0,z);g.scale.setScalar(s);box(1.7,0.12,1.1,M.frame,g,0,0.06,0);box(1.3,1.5,0.8,M.trafo,g,0,0.87,0);
+  for(const sz of[-1,1])for(let i=0;i<7;i++)box(0.03,1.2,0.22,M.trafo,g,-0.54+i*0.18,0.85,sz*0.5);
+  for(const xx of[-0.4,0,0.4]){cylY(g,0.05,1.62,1.95,M.panelBody,xx,0.15);cylY(g,0.08,1.95,1.99,M.panelBody,xx,0.15);}return g;}
+function pump(p,x,z){box(1.0,0.14,0.45,M.frame,p,x,0.07,z);cylX(p,0.17,0.5,M.blue,x-0.2,0.36,z);const v=mesh(new THREE.CylinderGeometry(0.21,0.21,0.22,16),M.blue,p,x+0.25,0.36,z);v.rotation.x=Math.PI/2;cylY(p,0.06,0.36,0.9,M.grey,x+0.25,z);}
+function hx(p,x,z){for(const e of[-1,1])box(0.1,1.5,0.75,M.blue,p,x+e*0.55,0.75,z);mesh(new THREE.BoxGeometry(1.0,1.25,0.6),M.hx,p,x,0.72,z);box(1.3,0.06,0.08,M.frame,p,x,1.55,z);}
+function powerInterior(g,L,W,H,o={}){floor(g,L,W);let x0=-L/2+0.3;
+  if(o.trafo){trafo(g,-L/2+1.2,-W/2+0.75);x0=-L/2+2.4;}
+  const av=L/2-0.5-x0,k=Math.max(2,Math.floor(av*0.45/0.8)),u=Math.max(1,Math.floor(av*0.3/0.8)),b=Math.max(1,Math.floor(av*0.25/1.0));
+  const {x1}=lineup(g,[...rep('sw',k),...rep('ups',u),...rep('bat',b)],x0,-W/2+0.1,1);
+  box(x1-x0+(o.trafo?1.6:0),0.16,0.22,M.bus,g,(x0+x1)/2-(o.trafo?0.8:0),H-0.25,-W/2+0.4);
+  if(W>3.3){lineup(g,[...rep('ups',Math.max(1,u-1)),...rep('bat',b+1)],x0,W/2-0.1,-1);}
+  lamp(g,L,H);}
+function coolInterior(g,L,W,H){floor(g,L,W);const zb=-W/2+0.45,n=Math.max(2,Math.min(4,Math.floor((L-3)/1.4)));
+  for(let i=0;i<n;i++)pump(g,-L/2+0.9+i*1.3,zb);
+  const xh=-L/2+0.9+n*1.3+0.4;hx(g,xh,zb+0.1);if(L>9)hx(g,xh+1.6,zb+0.1);
+  cylY(g,0.33,0,1.6,M.red,L/2-0.9,W/2-0.55);
+  cylX(g,0.07,L-0.6,M.red,0,1.95,-W/2+0.22);cylX(g,0.07,L-0.6,M.blue,0,2.2,-W/2+0.4);
+  for(const xx of[-L/2+0.6,L/2-0.6]){cylY(g,0.07,1.95,H,M.red,xx,-W/2+0.22);cylY(g,0.07,2.2,H,M.blue,xx,-W/2+0.4);}
+  lineup(g,['sw'],L/2-1.5,W/2-0.1,-1);lamp(g,L,H);}
+function gensetInterior(g,L,W,H){floor(g,L,W);box(L-1.2,0.35,W-0.5,M.black,g,0.3,0.175,0);
+  box(3.2,1.1,1.1,M.olive,g,-0.4,0.9,0);for(let i=0;i<8;i++)box(0.3,0.18,0.38,M.grey,g,-1.8+i*0.4,1.54,0);
+  cylX(g,0.55,1.5,M.olive,2.0,0.95,0);box(0.5,2.1,W-0.4,M.coolFlat,g,-L/2+0.4,1.05,0);
+  mesh(new THREE.BoxGeometry(0.02,1.8,W-0.6),M.fanTop,g,-L/2+0.66,1.05,0);
+  cylY(g,0.12,1.6,H,M.grey,-1.0,0.2);cylY(g,0.12,1.6,H,M.grey,0.6,0.2);lineup(g,['sw'],L/2-1.4,-W/2+0.1,1);lamp(g,L,H);}
+function cablingInterior(g,L,W,H){floor(g,L,W);
+  for(const sz of[-1,1])for(const y of[0.9,1.7]){box(L-0.4,0.02,0.5,M.tray,g,0,y,sz*(W/2-0.35));box(L-0.4,0.07,0.01,M.tray,g,0,y+0.035,sz*(W/2-0.1));box(L-0.4,0.07,0.01,M.tray,g,0,y+0.035,sz*(W/2-0.6));}
+  for(const zz of[-0.2,0.2])box(L-0.4,0.18,0.14,M.bus,g,0,H-0.3,zz);
+  const d=[];for(let x=-L/2+0.6;x<L/2-0.4;x+=1.2)for(const zz of[-0.2,0.2])d.push([x,(H-0.4)/2,zz]);instCylY(g,0.04,H-0.4,M.black,d);lamp(g,L,H);}
+function contain(p,x0,x1,zc,half,h){const L=x1-x0,xm=(x0+x1)/2;
+  for(const x of[x0,x1])for(const s of[-1,1])bar(p,x,0,zc+s*half,x,h,zc+s*half,0.05);
+  for(const s of[-1,1])bar(p,x0,h,zc+s*half,x1,h,zc+s*half,0.05);
+  cur.skins.push(plane(L,2*half,M.glass,p,xm,h,zc,-Math.PI/2));for(const x of[x0,x1])cur.skins.push(plane(2*half,h,M.doorGlass,p,x,h/2,zc,0,Math.PI/2));
+  cylX(p,0.06,L-0.2,M.red,xm,h-0.25,zc-0.25);cylX(p,0.06,L-0.2,M.blue,xm,h-0.25,zc+0.25);}
+const hotRows=(items,half=0.6)=>[{items,zBack:-half,face:-1},{items,zBack:half,face:1}];
+
+/* ---------- labels ---------- */
+const anchors=[]; let cur=null, focused=null;
+function label(p,text,x,y,z,kind='part'){const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);const el=document.createElement('div');el.className='lb'+(kind==='dim'?' dm':'')+(kind==='name'?' nm':'');el.textContent=text;labelsEl.appendChild(el);anchors.push({o,el,layer:cur,kind});return o;}
+
+/* ---------- Schneider pod (detailed) ---------- */
+const pod={racks:[],doors:[],G:null};
+function buildPod(){
+  const P=new THREE.Group(), N=12, L=N*0.6, D=1.2, A=1.2, H=2.0, HC=H+1.45, HO=H+1.0, xf=L/2, xb=-L/2, ext=0.9, extB=0.3;
+  seed=11; pod.racks=[]; pod.doors=[]; const G={}; for(const k of['racks','outer','trays','bus','chim','doors']){G[k]=grp(P);} pod.G=G;
+  lift(G.outer,0.6);lift(G.trays,1.35);lift(G.bus,2.05);lift(G.chim,2.8);
+  const st=[]; for(let x=xb;x<xf-0.05;x+=1.2) st.push(x); st.push(xf);
+  const rg=new THREE.BoxGeometry(0.596,1.96,1.2).translate(0,1.0,0), pg=new THREE.BoxGeometry(0.596,0.04,1.16).translate(0,0.02,0);
+  for(const s of[1,-1]) for(let i=0;i<N;i++){const piv=grp(G.racks,xb+0.3+i*0.6,0,s*(A/2+D/2)),rear=M.rear[Math.floor(rnd()*3)];
+    mesh(rg,[M.rackSide,M.rackSide,M.rackTop,M.rackSide,s>0?M.front:rear,s>0?rear:M.front],piv);mesh(pg,M.black,piv);pod.racks.push({piv,k:(N-1-i)/(N-1)});}
+  label(P,'Rackrekke 600 × 1200',xb+L*0.3,H*0.62,A/2+D);
+  for(const [x,s,anim] of[[xf,1,true],[xb,-1,false]]){const fx=x+s*0.035;
+    for(const z of[-A/2,A/2]) bar(G.doors,fx,0,z,fx,H,z,0.06); bar(G.doors,fx,H-0.04,-A/2,fx,H-0.04,A/2,0.08);
+    if(anim) mesh(new THREE.BoxGeometry(0.01,0.025,A-0.1),M.led,G.doors,fx+0.045,H-0.04,0,false);
+    const w=A/2-0.035,h=H-0.12;
+    for(const hz of[1,-1]){const piv=grp(G.doors,fx,0.05,hz*(A/2-0.03)),lf=grp(piv,0,0,-hz*w/2);
+      bar(lf,0,0,-w/2,0,0,w/2,0.04);bar(lf,0,h,-w/2,0,h,w/2,0.04);bar(lf,0,0,-w/2,0,h,-w/2,0.04);bar(lf,0,0,w/2,0,h,w/2,0.04);bar(lf,0,h*0.5,-w/2,0,h*0.5,w/2,0.03);
+      plane(w-0.04,h-0.04,M.doorGlass,lf,0,h/2,0,0,Math.PI/2);if(anim){pod.doors.push({piv,dir:-hz*s});cur.doors.push({piv,dir:-hz*s});}}}
+  label(P,'Varmgangsdører',xf+0.15,H*0.5,0);
+  const C=G.chim;
+  for(const x of st) for(const z of[-A/2,A/2]) bar(C,x,H,z,x,HC,z);
+  for(const y of[H,HC]) for(const z of[-A/2,A/2]) bar(C,xb,y,z,xf,y,z);
+  for(const x of st) bar(C,x,HC,-A/2,x,HC,A/2);
+  for(const z of[-A/2,A/2]) cur.skins.push(plane(L,HC-H,M.glass,C,0,(H+HC)/2,z));
+  cur.skins.push(plane(L,A,M.glass,C,0,HC,0,-Math.PI/2));
+  for(const x of[xb,xf]) cur.skins.push(plane(A,HC-H,M.glass,C,x,(H+HC)/2,0,0,Math.PI/2));
+  const cm=[M.red,M.blue,M.yellow,M.grey,M.black];
+  for(let k=0;k<11;k++) cylX(C,0.022+rnd()*0.03,L-0.5,cm[k%5],-0.1,H+0.3+rnd()*0.75,(rnd()-0.5)*0.85);
+  const mx=xf-0.25,pz=[-0.4,-0.2,0.2,0.4],pm=[M.blue,M.red,M.blue,M.red];
+  pz.forEach((z,i)=>{cylY(C,0.045,H+0.1,HC-0.18,pm[i],mx,z);const v=mesh(new THREE.TorusGeometry(0.075,0.012,8,24),M.red,C,mx+0.09,H+0.6+(i%2)*0.18,z);v.rotation.y=Math.PI/2;});
+  for(const i of[1,2]) cylX(C,0.045,L-0.5,pm[i],0,HC-0.18,pz[i]);
+  label(C,'Glasstak over varmgang',xb+L*0.25,HC+0.05,0); label(C,'Rørmanifold',xf,H+0.95,0);
+  for(const s of[1,-1]){const zi=s*(A/2+0.06),zo=s*(A/2+D),O=G.outer;
+    for(const x of st) for(const z of[zi,zo]) bar(O,x,H,z,x,HO,z);
+    for(const y of[H+0.35,HO]) for(const z of[zi,zo]) bar(O,xb-extB,y,z,xf+ext,y,z);
+    bar(O,xb,H,zo,xf,H,zo);
+    for(const x of[xb-extB,xf+ext]) for(const z of[zi,zo]) bar(O,x,H+0.35,z,x,HO,z);
+    for(const x of[...st,xb-extB,xf+ext]) for(const y of[H+0.35,HO]) bar(O,x,y,zi,x,y,zo,0.06);
+    box(0.5,0.42,0.55,M.box,O,xf+ext-0.38,HO-0.3,s*(A/2+D*0.55));
+    const T=G.trays,z1=s*(A/2+D*0.68),z2=s*(A/2+D*0.28);
+    for(const [y,zc,w] of[[H+0.385,z1,0.5],[H+0.68,z2,0.38]]){for(const e of[-1,1])box(L+extB+ext,0.07,0.012,M.tray,T,(ext-extB)/2,y+0.035,zc+e*w/2);box(L+extB+ext,0.01,w,M.tray,T,(ext-extB)/2,y,zc);}
+    if(s>0) label(T,'Kabelbroer',xb+L*0.15,H+0.75,z1);
+    const B=G.bus,bz=s*(A/2+0.32); box(L,0.11,0.16,M.bus,B,0,H+0.88,bz);
+    for(let i=0;i<N;i++){const x=xb+0.3+i*0.6;box(0.2,0.28,0.15,M.box,B,x,H+0.66,bz);cylY(B,0.014,H+0.02,H+0.52,M.black,x+0.05,bz);}
+    if(s>0) label(B,'Strømskinne',xb+L*0.62,H+0.95,bz);}
+  person(P,xf+1.6,2.2);
+  return P;
+}
+
+/* ---------- other vendors ---------- */
+function buildLeviathan(o){if((o.levels||1)>1)return buildLeviathanStack(o);
+  const nIT=o.nIT??2,nPW=o.nPW??2,nCO=o.nCO??2,nDC=o.nDC??4,cGap=o.cGap??0,found=o.found||'pier',hP=o.platH??1.0,W=ISO.W,itU=1.77*nIT/2;
+  const order=[...rep('P',Math.ceil(nPW/2)),...rep('I',nIT),...rep('P',Math.floor(nPW/2))],nB=order.length,blockW=nB*W+(nB-1)*cGap;
+  const P=new THREE.Group(),n=o.units||1,L=ISO.f45,FX=36.3,FZ=Math.max(13.6,blockW+3.8),gap=o.gap??9,chD=o.chD??3,chC=Math.max(1,o.chR??2),mAlt=o.mirrorAlt||'none',mid=roadPos==='mid',mRow=!!o.mirrorRow||mid,rowGap=o.rowGap??3,lk=!o.unlink,perRow=Math.max(1,Math.min(n,o.perRow||12)),nb=Math.ceil(n/perRow),bGap=o.blockGap??32,sT=o.slabT??0.3,sM=o.slabM??1,yT=o.ySlabT??0.3,yM=o.ySlabM??1;
+  const chG=mAlt==='x'?1:Math.max(1,Math.min(6,o.chG??1));
+  const itItems=['cdu',...rep('nvl',4),...rep('std',2)],ox=1.2,cz=FZ/2,par=o.coolPos==='par',cg=o.coolGap??0,cx=ox+L+1.25+W/2,cEnd=par?ox+L:cx+W/2,UZ=FZ+gap,D=dimGroup(P);
+  const zB0=cz-blockW/2,zB1=cz+blockW/2,zI=i=>zB0+W/2+i*(W+cGap),coolTot=nCO*ISO.f20+(nCO-1)*0.3,zC=j=>par?zB1+cg+W/2+j*(W+0.3):cz-coolTot/2+ISO.f20/2+j*(ISO.f20+0.3);
+  const czc=par?zC(0):cz,baseZ=par?(zC(0)+zC(nCO-1))/2:cz,bH=found==='slab'?sT:found==='pier'?hP:0.45;
+  cur.chYard=[];const st={total:0,yards:0},NU0=n*(mRow?2:1),LT=NU0>16;cur.light=LT;cur.genUnits=[];cur.blocks=[];cur.mids=[];
+  const yardDims=n1=>{const N=n1>1?(nDC-1)*n1+1:nDC,cols=Math.min(N,chC),rows=Math.ceil(N/cols);return {N,cols,rows,YW:cols*6+(cols-1)*1.2,YD:rows*2.3+(rows-1)*0.8};};
+  // one yard: pad, coolers, pipes from each cooling container (zs) to the yard header
+  function yard(Y,zs,n1,zc,primary,j){const y=yardDims(n1),x0=cEnd+chD,z0=zc-y.YD/2,hx=x0-0.8;
+    const yp=mesh(new THREE.BoxGeometry(y.YW+2*yM,yT,y.YD+2*yM),M2.conc,Y,x0+y.YW/2,yT/2,zc);yp.castShadow=false;
+    for(let i=0;i<y.N;i++){const r=Math.floor(i/y.cols),c=i%y.cols;drycooler(Y,6,2.3,2.5,x0+c*7.2+3,yT,z0+r*3.1+1.15);}
+    const ph=Math.max(sT,yT);if(!LT)for(const zu of zs){const len=Math.max(0.2,hx-cEnd);cylX(Y,0.12,len,M.red,cEnd+len/2,ph+1.0,zu+0.3);cylX(Y,0.12,len,M.blue,cEnd+len/2,ph+1.35,zu-0.3);}
+    const zmin=Math.min(...zs,z0)-0.4,zmax=Math.max(...zs,z0+y.YD)+0.4;if(!LT){cylZ(Y,0.16,zmax-zmin,M.red,hx,ph+1.0,(zmin+zmax)/2);cylZ(Y,0.16,zmax-zmin,M.blue,hx-0.4,ph+1.35,(zmin+zmax)/2);}
+    if(primary&&j===0){dim(D,x0,z0-1.6,x0+y.YW,z0-1.6,0.15,`Kjølere ${mm(y.YW)}`);dim(D,x0+y.YW+1.6,z0,x0+y.YW+1.6,z0+y.YD,0.15,mm(y.YD));
+      dim(D,x0-yM,z0-yM-2.6,x0+y.YW+yM,z0-yM-2.6,0.15,`Betongplate kjølere ${mm(y.YW+2*yM)} × ${mm(y.YD+2*yM)} × ${mm(yT)}`);dimV(D,x0+y.YW+yM+0.3,z0-yM,0,yT,mm(yT));st.yPad=[y.YW+2*yM,y.YD+2*yM];
+      label(Y,`Kjølergård: ${y.N} tørrkjølere for ${n1} ${n1>1?'enheter':'enhet'} (${y.rows} rekker × ${y.cols})`,x0+y.YW/2,3.4,zc);anchors[anchors.length-1].grp=Y;}
+    st.total+=y.N;st.yards++;return x0+y.YW;}
+  const zLo=Math.min(zB0,par?1e9:cz-coolTot/2),zHi=Math.max(par?zC(nCO-1)+W/2:zB1,par?-1e9:cz+coolTot/2),sx0=ox-sM,sx1=cEnd+sM,sz0=zLo-sM,sz1=zHi+sM;
+  const GS=GEN[genType].unit,nGU=Math.ceil(itU*1.22/GS.gMW);
+  function row(Rg,primary,rid,K0,K1){let xmax=cEnd;const y1=yardDims(1),xU=cEnd+chD+y1.YW;
+    for(let k=K0;k<K1;k++){const U=grp(Rg,0,0,(k-K0)*UZ),odd=k%2===1;
+      if(mAlt==='z'&&odd){U.position.z=(k-K0)*UZ+FZ;U.scale.z=-1;}
+      if(mAlt==='x'&&odd){U.position.x=xU;U.scale.x=-1;}
+      const me=mov(cur.movs,U,rid+k,`Enhet ${rid}${k+1}`);cur.feeds.push({m:me,dir:mid?0:mRow?(rid==='A'?-1:1):(mAlt==='x'&&odd?1:-1)});
+      const uid=rid+k,part=(g,p,nm)=>{const m=mov(cur.movs,g,lk?'c:'+p:uid+':'+p,`${nm}, ${lk?'alle enheter følger':'bare Enhet '+rid+(k+1)}`);m.host=g.parent;m.part=true;m.uid=uid;return m;};
+      // foundation: concrete slab, raised steel deck on columns (as Armada shows), or point footings
+      if(found==='slab'){const pad=mesh(new THREE.BoxGeometry(sx1-sx0,sT,sz1-sz0),M2.conc,U,(sx0+sx1)/2,sT/2,(sz0+sz1)/2);pad.castShadow=false;pad.receiveShadow=true;}
+      else if(found==='pier'){const dk=box(sx1-sx0,0.2,sz1-sz0,M.frame,U,(sx0+sx1)/2,hP-0.1,(sz0+sz1)/2);dk.receiveShadow=true;
+        const xs=[],zs2=[sz0+0.3,sz1-0.3];for(let x=sx0+0.3;x<sx1-0.2;x+=LT?9:3.4)xs.push(x);xs.push(sx1-0.3);if(!LT)for(let i=0;i<=nB;i++)zs2.push(zB0+i*(W+cGap)-(i===nB?cGap:0));
+        const col=[],ft=[];for(const x of xs)for(const z of zs2){col.push([x,(hP-0.2)/2,z]);ft.push([x,0.12,z]);}instBoxes(U,0.25,hP-0.2,0.25,M.black,col);instBoxes(U,0.7,0.24,0.7,M2.conc,ft);
+        if(!LT){for(const x of[sx0+1.0,sx1-1.0])flight(U,x,sz1+hP*1.5,sz1,0,hP,1.0);railX(U,sx0,sx1,hP,sz0+0.05);railZ(U,sz0,sz1,hP,sx0+0.05);railZ(U,sz0,sz1,hP,sx1-0.05);
+          for(const [xa,xb] of[[sx0,sx0+0.5],[sx0+1.5,sx1-1.5],[sx1-0.5,sx1]])railX(U,xa,xb,hP,sz1-0.05);}}
+      else{const pads=[];const add=(x0,x1,z0,z1)=>{for(const x of[x0+0.4,(x0+x1)/2,x1-0.4])for(const z of[z0+0.3,z1-0.3])pads.push([x,0.22,z]);};
+        for(let i=0;i<nB;i++)add(ox,ox+L,zI(i)-W/2,zI(i)+W/2);for(let j=0;j<nCO;j++){if(par)add(ox+L-ISO.f20,ox+L,zC(j)-W/2,zC(j)+W/2);else add(cx-W/2,cx+W/2,zC(j)-ISO.f20/2,zC(j)+ISO.f20/2);}instBoxes(U,0.8,0.44,0.8,M2.conc,pads);}
+      const C=grp(U,0,bH,0);let iI=0,iP=0;
+      order.forEach((t,i)=>{const z=zI(i),ex=(i-(nB-1)/2)*2.6;
+        if(t==='I'){part(lift(container(C,L,M.it,ox+L/2,0,z,0,(g,l,w,h)=>itInterior(g,l,w,h,[{items:itItems}])),0,0,ex),'it'+iI,`IT-container ${iI+1}`);iI++;}
+        else{part(lift(container(C,L,M.power,ox+L/2,0,z,0,(g,l,w,h)=>powerInterior(g,l,w,h)),0,0,ex),'pow'+iP,`Kraftcontainer ${iP+1}`);iP++;}});
+      for(let j=0;j<nCO;j++){if(par)part(lift(container(C,ISO.f20,M.cool,ox+L-ISO.f20/2,0,zC(j),0,coolInterior),0,0,5+j*2.6),'cool'+j,`Kjølecontainer ${j+1}`);
+        else part(lift(container(C,ISO.f20,M.cool,cx,0,zC(j),Math.PI/2,coolInterior),0,3.5,0),'cool'+j,`Kjølecontainer ${j+1}`);}
+      if(!LT&&!par){cylZ(C,0.1,blockW,M.red,ox+L+0.45,2.0,cz);cylZ(C,0.1,blockW,M.blue,ox+L+0.8,2.0,cz);}
+      if(genAt==='unit')for(let j=0;j<nGU;j++){const zg=sz0-genDist-GS.gW/2,xg=ox+genAlong+GS.gLen/2+j*(GS.gLen+2),Gg=grp(U,xg,0,zg,genRot*Math.PI/180);
+        container(Gg,GS.gLen,M.gen,0,0,0,0,gensetInterior,GS.gW,GS.gH);const sx=-GS.gLen/2+1.5;cylY(Gg,0.3,GS.gH,stackH,M.grey,sx,0);cylY(Gg,0.34,stackH-0.05,stackH+0.12,M.black,sx,0);
+        Gg.userData.noise='gen';part(Gg,'gen'+(j||''),'Aggregat');cur.genUnits.push(Gg);if(primary&&k===K0&&!j){label(Gg,`Aggregat ${f1(GS.gMVA)} MVA ved enheten, ${mm(genDist)} fra kraftcontaineren`,0,GS.gH+1.2,0);dim(D,ox+genAlong,sz0,ox+genAlong,sz0-genDist,0.15,mm(genDist));}}
+      if(mAlt==='x'){const Y=grp(U);Y.visible=showCh;cur.chYard.push(Y);part(Y,'yard','Kjølergård');xmax=Math.max(xmax,yard(Y,[baseZ],1,baseZ,primary&&k===0,0));}
+      if(primary&&k===K0){const iFirst=order.indexOf('I'),pFirst=order.indexOf('P');
+        if(iFirst>=0)label(C,`IT: ${nIT} × 45 fot, 4 × GB300 NVL72 à 200 kW + 2 nettverk i hver`,ox+L/2-2,ISO.HC+0.5,zI(iFirst));if(pFirst>=0)label(C,`Kraft: ${nPW} × 45 fot, UPS-basert fordeling`,ox+L/2-2,ISO.HC+0.5,zI(pFirst));
+        label(C,`Kjøling: ${nCO} × 20 fot${par?', parallelt':' på tvers ved enden'}`,par?ox+L-ISO.f20/2:cx,ISO.HC+0.6,baseZ);
+        dim(D,ox,sz1+1.2,ox+L,sz1+1.2,0.15,'13,72 m (45 fot)');dim(D,ox-1.4,zB0,ox-1.4,zB1,0.15,`${nB} containere: ${mm(blockW)}`);
+        if(!par)dim(D,cx+W/2+0.6,cz-coolTot/2,cx+W/2+0.6,cz+coolTot/2,0.15,`${nCO} × 20 fot: ${mm(coolTot)}`);if(cGap>0.05)dim(D,ox+L/2,zI(0)+W/2,ox+L/2,zI(1)-W/2,0.15,mm(cGap));
+        dim(D,cEnd,sz0-0.8,cEnd+chD,sz0-0.8,0.15,`${chD} m til kjølergård`);dimV(D,ox-0.6,sz0-0.6,bH,ISO.HC+bH,'2,90 m');
+        if(found==='slab'){dim(D,sx0,sz0-2.6,sx1,sz0-2.6,0.15,`Betongplate ${mm(sx1-sx0)} × ${mm(sz1-sz0)} × ${mm(sT)}`);dimV(D,sx0-0.4,sz0-0.4,0,sT,mm(sT));}
+        else if(found==='pier'){dim(D,sx0,sz0-2.6,sx1,sz0-2.6,0.15,`Stålplattform ${mm(sx1-sx0)} × ${mm(sz1-sz0)}`);dimV(D,sx0-0.4,sz0-0.4,0,hP,`Plattform ${mm(hP)}`);}
+        else dimV(D,sx0-0.4,sz0-0.4,0,0.45,'Punktfundament 0,45 m');
+        dim(D,sx0-2.6,sz0,sx0-2.6,sz1,0.15,mm(sz1-sz0));dimV(D,ox+L/2,sz0-0.6,0,ISO.HC+bH,`Topp ${mm(ISO.HC+bH)} over terreng`);
+        if(n>1)dim(D,ox+L/2,sz1,ox+L/2,UZ+sz0,0.15,`${mm(UZ+sz0-sz1)} mellom enheter`);
+        if(nIT===2&&nPW===2&&cGap<0.05){const fp=[[0,0],[FX,0],[FX,FZ],[0,FZ]].map(([a2,c2])=>new V3(a2,0.07,c2));U.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(fp),new THREE.LineBasicMaterial({color:0x7f8a86})));
+          label(U,'Armadas fotavtrykk 36,3 × 13,6 m',FX-7,0.6,FZ);}}}
+    if(mAlt!=='x'){const yards=Math.ceil((K1-K0)/chG);
+      for(let jj=0;jj<yards;jj++){const k0=K0+jj*chG,k1=Math.min(K1,k0+chG)-1,zs=[],j=Math.floor(K0/chG)+jj;for(let k=k0;k<=k1;k++)zs.push((k-K0)*UZ+((mAlt==='z'&&k%2)?FZ-baseZ:baseZ));
+        const Y=grp(Rg);Y.visible=showCh;cur.chYard.push(Y);{const ym=mov(cur.movs,Y,lk&&chG===1?'c:yard':rid+'y'+j,`Kjølergård ${rid}${j+1}${lk&&chG===1?', alle følger':''}`);ym.part=true;ym.uid=rid+j;}
+        xmax=Math.max(xmax,yard(Y,zs,k1-k0+1,(Math.min(...zs)+Math.max(...zs))/2,primary,jj));}}
+    return xmax;}
+  // blocks: rows of at most perRow units, repeated side by side along x with a gap for road and transformers
+  const xm=sx0-2-roadW/2;let xPrev=0;
+  for(let bi=0;bi<nb;bi++){const K0=bi*perRow,K1=Math.min(n,K0+perRow),BG=grp(P);
+    const RA=grp(BG),xA=row(RA,bi===0,'A',K0,K1);
+    if(mRow){const RB=grp(BG,mid?2*xm:2*xA+rowGap,0,0);RB.scale.x=-1;row(RB,false,'B',K0,K1);if(!mid&&bi===0)dim(D,xA,-1.6,xA+rowGap,-1.6,0.15,`${rowGap} m mellom kjølergårdene`);
+      if(bi===0)label(RB,'Speilvendt kopi av rekken',ox+L/2,ISO.HC+2.2,cz);}
+    BG.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(BG),offX=bi===0?0:xPrev+bGap-bb.min.x;BG.position.x=offX;
+    cur.blocks.push({x0:bb.min.x+offX,x1:bb.max.x+offX,K0,K1});if(mid)cur.mids.push(xm+offX);xPrev=bb.max.x+offX;
+    if(bi===1)dim(D,cur.blocks[0].x1,-3,cur.blocks[1].x0,-3,0.15,`${mm(bGap)} mellom blokkene`);}
+  const NU=n*(mRow?2:1);
+  cur.extraInfo=`${nb>1?`Anlegget er delt i ${nb} blokker med inntil ${perRow} enheter per rekke og ${mm(bGap)} mellom blokkene. `:''}${LT?'Med så mange enheter tegnes containere og kjølere forenklet uten innmat, så modellen holder seg rask. ':''}${genAt==='unit'?`Hver enhet har sitt eget aggregat (${f1(GS.gMVA)} MVA, ${genType==='compact'?'kompakt':'container'}) ${mm(genDist)} fra kraftcontaineren${genDist<8?', under 8 m, så det trengs brannskille eller dokumentasjon etter TEK17 § 11-6':''}. `:''}Hver enhet er satt sammen av ${nIT} IT-, ${nPW} kraft- og ${nCO} kjølecontainere med ${nDC} tørrkjølere${cGap<0.05?', tett i tett som i Armadas illustrasjoner':`, med ${mm(cGap)} mellom containerne`}, på ${found==='slab'?'betongplate':found==='pier'?`stålplattform ${mm(hP)} over terreng`:'punktfundament'}. Totalt ${NU} ${NU>1?'enheter':'enhet'}: ${f1(itU*NU)} MW IT og ${(288*nIT*NU).toLocaleString('no')} GPU-er, med ${st.total} tørrkjølere i ${st.yards} ${st.yards>1?'kjølergårder':'kjølergård'} ${chD} m fra containerne og ${chC} per rekke. ${mAlt==='x'?'Annenhver enhet er speilvendt i lengderetningen, så kjølergårdene står vekselvis på hver side. Da får hver enhet sin egen kjølergård. ':mAlt==='z'?'Annenhver enhet er speilvendt på tvers, så enhetene står parvis rygg mot rygg. ':''}${mRow?`Rekken er kopiert og speilvendt, slik at kjølergårdene står side om side med ${rowGap} m mellom. Trafo, aggregater, lagertank og støysoner er dimensjonert for dobbel kapasitet. `:''}${chG>1?'Ved samling regner jeg med felles reserve: 3 per enhet pluss 1 per kjølergård (antatt). ':'Hver kjølergård for én enhet har 4 kjølere (3+1, antatt). '}Varm luft fra kjølergårder som står tett side om side kan gå tilbake inn i naboens kjølere, så avstand og vindretning må vurderes. Armada må bekrefte maks rørlengde og om kjølekretser kan kobles på felles samlerør. Betongplate under hver enhet: ${mm(sx1-sx0)} × ${mm(sz1-sz0)}, ${mm(sT)} tykk, med ${mm(sM)} kant utenfor containerne. Egen plate under ${st.yards>1?'hver kjølergård':'kjølergården'}: ${st.yPad?`${mm(st.yPad[0])} × ${mm(st.yPad[1])}, `:''}${mm(yT)} tykk med ${mm(yM)} kant.${chD-sM-yM>0.05?` Det er ${mm(chD-sM-yM)} mellom platene.`:' Platene møtes eller overlapper ved denne avstanden.'} Platetykkelse og fundamentering må dimensjoneres av RIB etter Armadas lastdata. Enheten fungerer som en komponent: flytter du IT-, kraft- eller kjølecontaineren eller kjølergården i én enhet med «Innhold i enhet», følger alle enhetene etter${lk?'':', men nå er lenken brutt og hver enhet redigeres for seg'}.${mRow&&mAlt==='x'?' Med speilvendt rekke og kjølere vekselvis legges alle trafoer på yttersidene, fordi gangen mellom rekkene er for trang.':''}`;
+  cur.coolN=st.total;person(P,mid?sx0-0.8:-1.5,4);cur.light=LT;return P;}
+function diag(p,x0,y0,x1,y1,z,t=0.08){const m=box(Math.hypot(x1-x0,y1-y0),t,t,M.frame,p,(x0+x1)/2,(y0+y1)/2,z);m.rotation.z=Math.atan2(y1-y0,x1-x0);return m;}
+function railX(p,x0,x1,y,z){for(const h of[0.55,1.1])box(x1-x0,0.05,0.05,M.ypipe,p,(x0+x1)/2,y+h,z);const a=[];for(let x=x0;x<=x1+0.01;x+=1.5)a.push([x,y+0.55,z]);instBoxes(p,0.05,1.1,0.05,M.ypipe,a);}
+function railZ(p,z0,z1,y,x){for(const h of[0.55,1.1])box(0.05,0.05,Math.abs(z1-z0),M.ypipe,p,x,y+h,(z0+z1)/2);}
+function flight(p,x,z0,z1,y0,y1,w=1.2){const m=box(w,0.1,Math.hypot(z1-z0,y1-y0),M.grey,p,x,(y0+y1)/2,(z0+z1)/2);m.rotation.x=-Math.atan2(y1-y0,z1-z0);
+  for(const e of[-1,1]){const r=box(0.05,0.05,Math.hypot(z1-z0,y1-y0),M.ypipe,p,x+e*w/2,(y0+y1)/2+1,(z0+z1)/2);r.rotation.x=m.rotation.x;}}
+function buildLeviathanStack(o){
+  const P=new THREE.Group(),n=o.units||1,Lv=Math.min(o.levels||1,Math.max(1,n)),S=Math.max(1,Math.min(o.stacks||1,Math.ceil(n/Lv))),gapS=o.stackGap??14,org=o.stackOrg||'func',chD=o.chD??3;
+  const L=ISO.f45,H=4.0,DZ=7.2,TW=3.4,BW=1.4,DEP=DZ+TW+BW,top=Lv*H,zT=DZ+TW/2,itItems=['cdu','cdu',...rep('nvl',8),...rep('std',4)],D=dimGroup(P);
+  const func=org==='func',BX=func?L+1.6:18.6,Rr=10,CH=grp(P);CH.visible=showCh;cur.chYard=CH;
+  // drive axle of a parked truck (rear of 45 ft chassis at the gate): gate + chassis length − kingpin overhang − fifth-wheel offset
+  const axOff=VEH.tlen-VEH.tfo-VEH.kp,apron=axOff+Rr;
+  let tot={roof:0,ground:0,cool:0},gateX=0,svcZ1=0,minGap=0;const per=[];for(let s2=0;s2<S;s2++)per.push(Math.floor(n/S)+(s2<n%S?1:0));
+  let unitNo=0;
+  for(let si=0;si<S;si++){const ns=per[si];if(!ns)continue;const G=grp(P,0,0,si*(DEP+gapS)),bays=Math.ceil(ns/Lv),totalX=bays*BX,lx0=totalX,lx1=totalX+15.5,lcx=(lx0+lx1)/2;gateX=lx1+0.4;
+    const s0=mesh(new THREE.BoxGeometry(lx1+3,0.05,DEP+1),M.slab,G,(lx1-3)/2,0.025,(DZ+TW-BW)/2);s0.castShadow=false;
+    // main rack: IT (back row) and power (front row) on every level
+    const colX=[];for(let i=0;i<=bays;i++)colX.push(i*BX);
+    for(const x of colX)for(const z of[-BW,0,DZ,DZ+TW])bar(G,x,0,z,x,top+0.3,z,0.25);
+    for(let l=1;l<=Lv;l++){const y=l*H;for(const z of[-BW,0,DZ,DZ+TW])bar(G,0,y,z,totalX,y,z,0.3);for(const x of colX)bar(G,x,y,-BW,x,y,DZ+TW,0.25);
+      box(totalX,0.12,DEP,M.frame,G,totalX/2,y+0.06,(DZ+TW-BW)/2);railX(G,0,totalX,y+0.12,-BW+0.05);}
+    for(let i=0;i<bays;i++)for(let l=0;l<Lv;l++)diag(G,i*BX,l*H,(i+1)*BX,(l+1)*H,-BW);
+    for(let l=0;l<Lv;l++){const y=l*H+(l?0.12:0.05);for(const z of[DZ+0.9,DZ+TW-0.9])box(totalX+15.5,0.1,0.12,M.bus,G,(totalX+15.5)/2,y+0.05,z);railX(G,0,totalX,y,DZ+TW-0.05);if(si===0)label(G,`Etasje ${l+1}`,-0.5,y+3.2,DZ+TW);}
+    const slots=[];
+    for(let k=0;k<ns;k++){const l=Math.floor(k/bays),bb=k%bays,x0=bb*BX+0.4,y=l*H+(l?0.12:0.05);unitNo++;
+      const it=container(G,L,M.it,x0+L/2,y,4.0+ISO.W/2,0,(g,l2,w,h)=>itInterior(g,l2,w,h,[{items:itItems}]));
+      container(G,L,M.power,x0+L/2,y,0.4+ISO.W/2,0,(g,l2,w,h)=>powerInterior(g,l2,w,h));
+      if(!func)container(G,ISO.f20,M.cool,x0+L+1.0+ISO.W/2,y,0.4+ISO.f20/2,Math.PI/2,coolInterior);
+      slots.push({it,l,b:bb,x:x0+L/2,y,z:4.0+ISO.W/2});}
+    // cooling: either one 20 ft container per bay (per unit) or all cooling containers gathered in their own rack at the far end
+    const nCh=4*ns;let roofCap,xc0=-2.6;
+    if(func){const cols=Math.ceil(ns/(2*Lv)),CW=ISO.f20+0.9,xc1=-2.6;xc0=xc1-cols*CW;
+      const cx=[];for(let i=0;i<=cols;i++)cx.push(xc0+i*CW);
+      for(const x of cx)for(const z of[-BW,0,DZ,DZ+TW])bar(G,x,0,z,x,top+0.3,z,0.25);
+      for(let l=1;l<=Lv;l++){const y=l*H;for(const z of[-BW,0,DZ,DZ+TW])bar(G,xc0,y,z,xc1,y,z,0.3);for(const x of cx)bar(G,x,y,-BW,x,y,DZ+TW,0.25);box(xc1-xc0,0.12,DEP,M.frame,G,(xc0+xc1)/2,y+0.06,(DZ+TW-BW)/2);}
+      const s1=mesh(new THREE.BoxGeometry(xc1-xc0+1,0.05,DEP+1),M.slab,G,(xc0+xc1)/2,0.026,(DZ+TW-BW)/2);s1.castShadow=false;
+      for(let k=0;k<ns;k++){const l=Math.floor(k/(2*cols)),r=k%(2*cols),c=Math.floor(r/2),zr=r%2?4.0+ISO.W/2:0.4+ISO.W/2,y=l*H+(l?0.12:0.05);
+        container(G,ISO.f20,M.cool,xc0+c*CW+CW/2,y,zr,0,coolInterior);}
+      roofCap=(o.chRoof===false)?0:4*cols;const nR=Math.min(nCh,roofCap);
+      for(let i=0;i<nR;i++){const c=Math.floor(i/4),j=i%4;drycooler(G,6,2.3,2.4,xc0+c*CW+CW/2,top+0.12,-BW+1.35+j*2.95);}
+      // headers from the cooling rack to every level of the IT rack
+      for(let l=0;l<Lv;l++){const y=l*H+3.1;cylX(G,0.14,totalX-xc1+0.4,M.red,(xc1+totalX)/2,y,-BW+0.35);cylX(G,0.14,totalX-xc1+0.4,M.blue,(xc1+totalX)/2,y+0.35,-BW+0.35);}
+      tot.roof+=nR;tot.cool+=ns;
+      if(si===0){label(G,`Kjølereol: ${ns} kjølecontainere samlet, ${nR} tørrkjølere på taket`,(xc0+xc1)/2,top+3.2,zT-3);label(G,`IT-reol: ${ns} IT- og ${ns} kraftcontainere`,totalX/2,top+1.4,zT-3);
+        dim(D,xc0,-BW-1.2,xc1,-BW-1.2,0.15,`Kjølereol ${mm(xc1-xc0)}`);}}
+    else{roofCap=(o.chRoof===false)?0:6*bays;const nR=Math.min(nCh,roofCap);
+      for(let i=0;i<nR;i++){const bb=Math.floor(i/6),j=i%6;drycooler(G,6,2.3,2.4,bb*BX+3.3+(j%3)*6.1,top+0.12,0.9+Math.floor(j/3)*3.4);}
+      for(let bb=0;bb<bays;bb++){cylY(G,0.12,0,top+0.4,M.red,bb*BX+BX/2-0.4,-BW+0.4);cylY(G,0.12,0,top+0.4,M.blue,bb*BX+BX/2+0.4,-BW+0.4);}
+      tot.roof+=nR;if(si===0)label(G,`Kjølere på taket: ${nR}`,totalX/2,top+3.2,2);}
+    // remaining dry coolers on a ground yard beyond the stair tower, grouped per rack
+    const nG=nCh-Math.min(nCh,roofCap);tot.ground+=nG;
+    if(nG){const Y=grp(CH,0,0,si*(DEP+gapS)),perZ=Math.max(1,o.chR&&o.chR>1?Math.min(o.chR,8):Math.floor((DEP+0.6)/2.95)),xs=xc0-2.4-chD,cols2=Math.ceil(nG/perZ);
+      const yp=mesh(new THREE.BoxGeometry(cols2*7.2+1,0.3,perZ*2.95+1),M2.conc,Y,xs-cols2*7.2/2+0.6,0.15,-BW+perZ*2.95/2);yp.castShadow=false;
+      for(let i=0;i<nG;i++){const c=Math.floor(i/perZ),j=i%perZ;drycooler(Y,6,2.3,2.4,xs-3-c*7.2,0.3,-BW+1.35+j*2.95);}
+      if(si===0){label(Y,`Kjølergård: ${nG} tørrkjølere samlet, ${chD} m fra reolen`,xs-cols2*3.6,3.4,zT-3);anchors[anchors.length-1].grp=Y;dim(D,xs+0.6,-BW-2.6,xs+0.6+chD,-BW-2.6,0.15,`${chD} m`);}}
+    // stair tower (scaffold product: 2,57 × 1,40 m, 2,0 m lifts)
+    const SWd=1.40,SL=2.57,stx0=-SWd-0.3,stx1=-0.3,stz0=-BW,stz1=-BW+SL,nl=Math.ceil(top/2.0);
+    for(const x of[stx0,stx1])for(const z of[stz0,stz1])bar(G,x,0,z,x,nl*2.0+1.0,z,0.05,M.grey);
+    for(let i=0;i<=nl;i++){const y=i*2.0;for(const x of[stx0,stx1])bar(G,x,y,stz0,x,y,stz1,0.05,M.grey);for(const z of[stz0,stz1])bar(G,stx0,y,z,stx1,y,z,0.05,M.grey);
+      if(i<nl){const left=i%2===0,fx=left?stx0+0.34:stx1-0.34;flight(G,fx,left?stz0+0.3:stz1-0.3,left?stz1-0.3:stz0+0.3,y,y+2.0,0.64);box(SWd,0.06,0.3,M.grey,G,(stx0+stx1)/2,y+2.0,left?stz1-0.15:stz0+0.15);}
+      railZ(G,stz0,stz1,y,stx0);}
+    if(si===0)label(G,'Trappetårn 2,57 × 1,40 m, løft 2,0 m (stillasprodukt)',(stx0+stx1)/2,nl*2.0+1.6,(stz0+stz1)/2);
+    // lift tower, platform, hoist, gate
+    for(const x of[lx0,lcx,lx1])for(const z of[DZ,DZ+TW])bar(G,x,0,z,x,top+3,z,0.3);
+    for(const z of[DZ,DZ+TW])bar(G,lx0,top+3,z,lx1,top+3,z,0.4);for(const x of[lx0,lx1])bar(G,x,top+3,DZ,x,top+3,DZ+TW,0.4);
+    for(const x of[lcx-5,lcx+5])box(0.8,0.6,TW-0.6,M.power,G,x,top+2.6,zT);
+    const plat=grp(G,lcx,0.05,zT);box(15,0.3,TW-0.3,M.frame,plat,0,0.15,0);for(const z of[-0.8,0.8])box(15,0.1,0.12,M.bus,plat,0,0.35,z);
+    box(1.0,1.0,1.6,M.power,plat,7.0,0.8,0);cylZ(plat,0.3,1.2,M.grey,6.3,0.8,0);
+    const cables=[];for(const x of[-5,5])for(const z of[-1.2,1.2]){const c=mesh(new THREE.CylinderGeometry(0.03,0.03,1,6).translate(0,0.5,0),M.black,plat,x,0.3,z,false);cables.push(c);}
+    plat.userData={cables,top:top+2.3};
+    bar(G,lx1+0.2,0,DZ-0.3,lx1+0.2,4.3,DZ-0.3,0.35);bar(G,lx1+0.2,0,DZ+TW+0.3,lx1+0.2,4.3,DZ+TW+0.3,0.35);bar(G,lx1+0.2,4.3,DZ-0.3,lx1+0.2,4.3,DZ+TW+0.3,0.35);
+    // truck apron in front of the gate: long enough for the whole vehicle to stand clear of the service road
+    const ap=mesh(new THREE.BoxGeometry(apron-roadW/2+0.6,0.04,Math.max(8,DZ+TW+2)),M2.road,G,gateX+(apron-roadW/2)/2,0.03,zT-1);ap.castShadow=false;
+    for(const e of[-1,1]){const ln=mesh(new THREE.BoxGeometry(apron-roadW/2-1,0.02,0.12),M2.line,G,gateX+(apron-roadW/2)/2,0.06,zT+e*1.6);ln.castShadow=false;}
+    containerTruck(G,lx1+15.9,zT);
+    // swept path: leaving the gate and turning onto the service road (reversing in follows the same envelope)
+    const sp=sweptMesh(G,simTruck(gateX+axOff,zT,0,[['S',0.4],['A',Rr,Math.PI/2],['S',10]]),si===0?'Sporingskurve vogntog 16,5 m: rygger inn til porten':null);
+    // smallest gap that lets the next rack load at the same time: swept envelope must clear a truck parked at the next gate
+    let zmax=-1e9;for(const f of sp.fp)for(const q of[...f.tr,...f.tl])if(q[0]<gateX+axOff+VEH.wb+VEH.fo+0.2)zmax=Math.max(zmax,q[1]);minGap=Math.max(minGap,zmax-zT+VEH.w/2+0.5-DEP);
+    if(si===0){label(G,'Tunglastheis, Lödige OLYMPUS-type: inntil 20 t, 8 stopp, 30 m',lcx,top+4,zT);label(G,'Port for uttak',lx1+0.4,4.8,zT);label(G,'Overføringsdekk med skinner',totalX/2,2.2+(Lv>1?H:0),DZ+TW/2);
+      label(G,`Oppstillingsplass ${mm(apron-roadW/2)} foran porten`,gateX+(apron-roadW/2)/2,1.2,zT-4.5);
+      label(G,'Konsept: krever egen brann- og konstruksjonsvurdering',totalX/2,top+5.5,DZ+TW);person(G,lx1+3,DZ+TW+1.5);
+      dimV(D,-BW-0.8,-BW,0,H,'4,0 m etasjehøyde');dimV(D,-BW-2.2,-BW,0,top,mm(top));dim(D,0,DZ+TW+1.0,BX,DZ+TW+1.0,0.15,mm(BX)+' fag');
+      dim(D,lx0,DZ-1.0,lx1,DZ-1.0,0.15,mm(lx1-lx0)+' heissjakt');dim(D,lx1+0.6,DZ,lx1+0.6,DZ+TW,0.15,mm(TW));dim(D,stx0,stz1+0.6,stx1,stz1+0.6,0.15,'1,40 m');dim(D,stx0-0.6,stz0,stx0-0.6,stz1,0.15,'2,57 m');
+      dim(D,gateX,zT-3.2,gateX+apron-roadW/2,zT-3.2,0.15,`${mm(apron-roadW/2)} oppstilling`);
+      const sl=slots.find(q=>q.l===Lv-1&&q.b===0)||slots[0],mv=container(G,L,M.it,sl.x,sl.y,sl.z,0);mv.visible=false;
+      cur.demo={mv,slot:sl.it,plat,t:-1,pts:[[sl.x,sl.y,sl.z],[sl.x,sl.y,zT],[lcx,sl.y,zT],[lcx,0.4,zT],[lx1+7.95,1.45,zT]],platY:sl.y-0.3};}
+    if(si>0)dim(D,lx1+2,(si-1)*(DEP+gapS)+DZ+TW,lx1+2,si*(DEP+gapS)-BW,0.15,`${mm(gapS)} mellom reolene`);
+    svcZ1=si*(DEP+gapS)+DZ+TW;}
+  // service road along all gates (continues to the internal drive in the support plan)
+  const xr=gateX+apron,zr0=-BW-4,zr1=svcZ1+2;const rd=mesh(new THREE.BoxGeometry(roadW,0.04,zr1-zr0),M2.road,P,xr,0.032,(zr0+zr1)/2);rd.castShadow=false;
+  for(const e of[-1,1]){const ln=mesh(new THREE.BoxGeometry(0.12,0.02,zr1-zr0),M2.line,P,xr+e*(roadW/2-0.2),0.062,(zr0+zr1)/2);ln.castShadow=false;}
+  label(P,`Servicevei ${f1(roadW)} m langs portene`,xr,1.2,(zr0+zr1)/2);dim(D,xr-roadW/2,zr0+1.5,xr+roadW/2,zr0+1.5,0.15,mm(roadW));
+  cur.svc={x:xr,w:roadW,z0:zr0,z1:zr1,apronA:S*(apron-roadW/2)*Math.max(8,DZ+TW+2)};
+  const gapOk=S<2||gapS>=minGap-0.05;
+  cur.extraInfo=`Stablet oppbygning: ${n} enheter i ${S} ${S>1?'reoler':'reol'} med ${Lv} etasjer (${per.join(' + ')} enheter). Etasjehøyde ${String(H).replace('.',',')} m, totalt ca. ${fmt0(top+3)} m med heis. ${func?`IT og kraft står samlet i IT-reolen, og alle ${tot.cool} kjølecontainerne er samlet i en egen kjølereol mellom trappetårnet og kjølergården, med samlerør til hver etasje.`:'Hver enhet har sin egen kjølecontainer på enden av faget.'} Tørrkjølere: ${tot.roof} på tak og ${tot.ground} samlet på bakken${tot.ground?`, ${chD} m fra reolen`:''}. Foran hver heisport er det ${mm(apron-roadW/2)} oppstillingsplass, så hele vogntoget (16,5 m) står utenfor serviceveien når containeren trekkes ut. Serviceveien er ${f1(roadW)} m. Sporingskurven er beregnet med en enkel modell av trekkvogn og semitrailer (akselavstand 3,8 m, kingpin–boggi 8,3 m, svingradius bakaksel ${Rr} m), slik at ytre radius blir ca. 12,5 m. Kurven er tegnet for utkjøring; ved rygging inn følger vogntoget omtrent samme felt.${S>1?` Mellom reolene er det ${mm(gapS)}. ${minGap<=0.5?'Sporingskurven går klar av en bil som står parkert ved naboporten, så to biler kan laste samtidig. Mellomrommet styres da av brannskille, rømning og drift, ikke av kjøringen.':`For at to biler skal kunne laste samtidig ved naboporter trengs minst ca. ${mm(minGap)}${gapOk?', og det er oppfylt.':'. Det er ikke oppfylt nå: øk mellomrommet.'}`}`:''} Uttak: containeren trekkes ut på overføringsdekket, vinsjes inn på heisplattformen, senkes og trekkes ut gjennom porten til vogntoget. Alt er mitt konsept og krever konstruksjons- og brannvurdering (TEK17 kap. 10 og 11) og avklaring med Armada om kjøling, kabling og vekt.`;
+  return P;}
+function buildOrion(){const P=new THREE.Group();hall(P,52,30,9,0,0,cur.skins);
+  const ML=14,MW=4.5,MH=4.2,types=['it','it','power','it','it','cool'];
+  const itRows=hotRows(['cdu',...rep('nvl',5),'std']);
+  types.forEach((t,i)=>{const x=(i%3-1)*(ML+1.5),z=i<3?3.6:-3.6;
+    const ins=t==='it'?(g,l,w,h)=>{itInterior(g,l,w,h,itRows.map(r=>({...r,x0:-l/2+1})));contain(g,-l/2+1,-l/2+1+4.2,0,0.6,2.35);}:t==='power'?(g,l,w,h)=>powerInterior(g,l,w,h,{trafo:true}):coolInterior;
+    shell(P,ML,MW,MH,M[t],x,0,z,0,{inside:ins});});
+  label(P,'IT-moduler: 10 NVL72 hver, lukket varmgang',-15.5,MH+0.5,3.6);label(P,'Kraft',0,MH+0.5,3.6);label(P,'Kjøling',15.5,MH+0.5,-3.6);label(P,'Eksisterende hall (antatt)',-22,9.4,-12);
+  person(P,-24,10);return P;}
+function buildCrusoe(){const P=new THREE.Group(),L=18.29,W=5.08,H=3.2;
+  const itIns=(g,l,w,h)=>{itInterior(g,l,w,h,hotRows(['cdu',...rep('nvl',7)]).map(r=>({...r,x0:-l/2+1})));contain(g,-l/2+1,-l/2+1+4.8,0,0.6,2.35);};
+  const mix=(g,l,w,h)=>{powerInterior(grp(g,-l/4,0,0),l/2,w,h,{trafo:true});coolInterior(grp(g,l/4,0,0),l/2,w,h);};
+  [-W,0,W].forEach((z,i)=>shell(P,L,W-0.04,H,i<2?M.it:M.power,0,0,z,0,{inside:i<2?itIns:mix}));
+  label(P,'IT-modul: 14 NVL72 (antatt)',-3,H+0.5,-W);label(P,'Kraft og kjøling (antatt)',-3,H+0.5,W);label(P,'Tre moduler ≈ 18,3 × 15,2 m',3,H+0.5,0);
+  person(P,L/2+1.8,W*1.5+1);return P;}
+function buildKaytus(){const P=new THREE.Group(),L=ISO.f40,W=ISO.W,H=ISO.HC;
+  const dist=[[5,5,true],[5,5],[4,6],[4,6]],up=lift(grp(P),3.4);
+  dist.forEach(([nv,st,cdu],i)=>{const z=(i-1.5)*W,items=[...(cdu?['cdu','cdu']:[]),...rep('nvl',nv),...rep('std',st)];
+    container(P,L,M.it,0,0,z,0,(g,l,w,h)=>itInterior(g,l,w,h,[{items}]));container(up,L,M.up,0,H,z,0,cablingInterior);});
+  label(P,'IT Cube: 18 væskekjølte + 22 nett/lagring/styring',0,H+0.6,2*W);label(up,'Kablingsetasje',0,2*H+0.5,0);
+  for(let i=0;i<3;i++) container(P,L,M.power,L+3,0,(i-1)*3.6,0,(g,l,w,h)=>powerInterior(g,l,w,h,{trafo:true}));
+  label(P,'Power Cube: PTU 2 500 kVA (2+1)',L+3,H+0.5,-3.6);
+  for(let i=0;i<3;i++) genset(P,L,2*L+6,(i-1)*3.6);
+  label(P,'Dieselaggregater',2*L+6,H+2,3.6);
+  const tw=lift(grp(P),2.2);
+  for(let i=0;i<2;i++){const z=(i-0.5)*3.4;container(P,L,M.cool,-L-3,0,z,0,coolInterior);bar(tw,-L-3-L/2,H+0.05,z-1.3,-L-3+L/2,H+0.05,z+1.3,0.1);for(let k=0;k<4;k++)tower(tw,-L-3+(k-1.5)*3,H+0.1,z);}
+  label(tw,'Cooling Cube: kjøletårn på plattform',-L-3,H+3.2,0);person(P,-L-3,6);return P;}
+function buildGadu(){const P=new THREE.Group(),L=ISO.f40,W=3.6;
+  const rows=[{items:['cdu','irc','nvl','irc','nvl','irc','nvl','nvl'],zBack:-W/2+0.15,face:1,x0:-L/2+1},{items:['cdu','irc','nvl','nvl','irc','nvl','irc','nvl','nvl'],zBack:W/2-0.15,face:-1,x0:-L/2+1}];
+  shell(P,L,W,ISO.HC,M.it,0,0,0,0,{cast:true,inside:(g,l,w,h)=>itInterior(g,l,w,h,rows)});
+  label(P,'IT: 4 + 5 racker, 2 CDU, 6 in-row-kjølere',0,ISO.HC+0.5,0);
+  const sk=grp(P,L/2+4.5,0,0);box(6,0.2,2.4,M.frame,sk,0,0.1,0);trafo(sk,-1.9,0);const ln=grp(sk,0,0.2,0);lineup(ln,['sw','sw','sw','ups','ups'],-0.8,-1.1,1);
+  label(sk,'Kraftskid: trafo, tavler, UPS',0,2.9,0);
+  for(const x of[-3.4,3.4]) drycooler(P,6,2.3,2.5,x,0,-4.6);
+  label(P,'2 chillere',0,3,-4.6);person(P,-L/2-1.5,2.4);return P;}
+function buildOneCore(){const P=new THREE.Group(),L=48,W=24;hall(P,L,W,7.5,0,0,cur.skins);floor(P,L-1,W-1);
+  for(const zc of[-6,6]){for(const s of[-1,1]){rackRow(P,30,-9,zc+s*1.2,s);const bz=zc+s*2.0;box(18,0.1,0.14,M.bus,P,6,2.6,bz);
+      instBoxes(P,0.18,0.24,0.14,M.box,Array.from({length:30},(_,i)=>[-9+0.3+i*0.6,2.38,bz]));box(18,0.02,0.45,M.tray,P,6,2.75,zc+s*1.3);}
+    contain(P,-9,9,zc,0.6,2.3);rackRow(P,4,-12,zc-1.2,-1,cduMats,0.6,1.2,2.2);}
+  for(let i=0;i<4;i++) shell(P,11,3.5,3.8,M.power,(i-1.5)*12,0,W/2+4,0,{inside:(g,l,w,h)=>powerInterior(g,l,w,h,{trafo:true})});
+  for(let i=0;i<6;i++) drycooler(P,7.5,2.3,2.6,(i-2.5)*8,0,-W/2-4);
+  label(P,'Stålhall med lukkede varmganger (antatt)',-L/2+8,7.9,0);label(P,'Prefab kraftmoduler',0,4.3,W/2+4);label(P,'Tørrkjølere',0,3,-W/2-4);
+  person(P,L/2+2,W/2+1);return P;}
+function buildEaton(){const P=new THREE.Group(),L=17.3,W=3.7,H=3.9;
+  shell(P,L,W,H,M.power,0,0,0,0,{inside:(g,l,w,h)=>{floor(g,l,w);
+    box(0.12,h,w,M.panelBody,g,-l/2+4.1,h/2,0);trafo(g,-l/2+2,0,1.25);
+    lineup(g,['sw','sw','sw'],-l/2+4.4,-w/2+0.1,1);lineup(g,rep('sw',9),-l/2+7.0,-w/2+0.1,1);
+    lineup(g,[...rep('ups',6),...rep('bat',5)],-l/2+4.4,w/2-0.1,-1);
+    box(l-4.5,0.16,0.22,M.bus,g,2.2,h-0.25,-w/2+0.45);lamp(g,l,h);}});
+  for(const x of[-6.5,-3.2,2,5.5]) box(1.4,1.1,0.04,M.louver,P,x,2.2,-W/2-0.02);
+  const ru=lift(grp(P,5.5,H,0),1.2);box(3.2,0.9,2,M.coolFlat,ru,0,0.45,0);
+  label(P,'Transformator 2,5 MVA (eget rom)',-6.6,H+0.5,0);label(P,'RMU 24 kV',-3.5,H+0.5,0);label(P,'LV-tavle, UPS og batteri',1.5,H+0.5,0);label(ru,'Kjøleaggregat (antatt)',0,1.3,0);
+  person(P,L/2+1.6,2.6);return P;}
+function buildInfra(){const P=new THREE.Group(),ML=16,MW=4,MH=4,up=lift(grp(P),4.5),rf=lift(grp(P),9);
+  const itRow=[{items:['cdu',...rep('nvl',22),'cdu']}];
+  for(let lvl=0;lvl<2;lvl++) for(let i=0;i<8;i++) for(let j=0;j<2;j++){const par=lvl?up:P;
+    const ins=lvl?((i+j)%2?coolInterior:(g,l,w,h)=>powerInterior(g,l,w,h)):(g,l,w,h)=>itInterior(g,l,w,h,itRow);
+    shell(par,ML,MW,MH,lvl?M.up:M.it,(j-0.5)*ML,lvl*MH,(i-3.5)*MW,0,{doors:false,frame:false,inside:ins});}
+  for(let i=0;i<4;i++) for(const j of[-1,1]) drycooler(rf,7,2.3,2.4,j*7,2*MH,(i-1.5)*7.5);
+  for(let i=0;i<3;i++) shell(P,12,3.5,3.8,M.power,ML+5,0,(i-1)*5,0,{inside:(g,l,w,h)=>powerInterior(g,l,w,h,{trafo:true})});
+  label(P,'Nede: IT-moduler med 24 racker (antatt)',0,MH+0.4,16.5);label(up,'Oppe: kraft og kjøling (antatt)',0,2*MH+0.4,-16.5);label(P,'Kraftmoduler',ML+5,4.3,0);label(rf,'Tørrkjølere på tak',0,2*MH+3,12);
+  person(P,-ML-1.5,14);return P;}
+function buildDcbbs(){const P=new THREE.Group();floor(P,9,7);
+  for(const z of[-1,1]){rackRow(P,8,-3,z*(0.6+0.535),z,nvlMats,0.6,1.07,2.24);rackRow(P,1,-3.6,z*(0.6+0.6),z,cduMats,0.6,1.2,2.24);rackRow(P,1,1.8,z*(0.6+0.6),z,cduMats,0.6,1.2,2.24);
+    const bz=z*1.9;box(6.6,0.1,0.14,M.bus,P,-0.3,2.75,bz);instBoxes(P,0.18,0.24,0.14,M.box,Array.from({length:8},(_,i)=>[-2.7+i*0.6,2.55,bz]));box(6.6,0.02,0.45,M.tray,P,-0.3,2.95,z*1.15);}
+  contain(P,-3.6,2.4,0,0.6,2.4);
+  label(P,'16 × NVL72 = 1 152 GPU',-0.3,3.3,0);label(P,'CDU i rad',-3.3,2.6,1.2);person(P,3.6,2.6);return P;}
+
+function fcw(p,x,z,s){const W=2.4,Hh=3.6,D=1.37,m=[M.coolFlat,M.coolFlat,M.rackTop,M.coolFlat,s<0?M.fanTop:M.coolFlat,s>0?M.fanTop:M.coolFlat];mesh(mGeo(W,Hh,D,1.2),m,p,x,Hh/2,z);}
+function buildJciHall(o){const P=new THREE.Group(),L=48,W=34,H=7,G=7,two=o.stage===2;
+  hall(P,L,W,H,0,0,cur.skins);floor(P,L-0.5,W-0.5);
+  for(const s of[-1,1]){const zw=s*(W/2-G);cur.skins.push(plane(L-0.4,H,M.skin,P,0,H/2,zw));
+    for(let i=0;i<17;i++)fcw(P,-L/2+2.4+i*2.6,zw+s*0.75,s);
+    cylX(P,0.22,L-1,M.ypipe,0,5.2,s*(W/2-2.2));cylX(P,0.22,L-1,M.ypipe,0,5.75,s*(W/2-2.2));
+    box(L-1,0.04,G-0.6,M.floor,P,0,0.02,s*(W/2-G/2));}
+  box(5,H-0.5,W-2*G-0.4,M.panelBody,P,-L/2+2.8,(H-0.5)/2,0);
+  const x0=-16.2,drops=[];
+  for(const zc of[-6,0,6]){for(const f of[-1,1]){
+      const items=two?[...Array.from({length:18},()=>['tp','nvl','nvl']).flat(),...rep('std',4)]:['sp',...Array.from({length:51},(_,k)=>k%8===3?'tp':'nvl'),...rep('std',4)];
+      const zB=zc+f*0.6,{x1,pos}=lineup(P,items,x0,zB,f),zp=zc+f*1.45;
+      cylX(P,0.09,x1-x0,M.ypipe,(x0+x1)/2,3.6,zp);cylX(P,0.09,x1-x0,M.ypipe,(x0+x1)/2,3.85,zp+f*0.25);
+      for(const t of['tp','sp'])if(pos[t])for(const x of pos[t])drops.push([x,2.2+(3.6-2.2)/2,zB+f*0.6]);
+      box(x1-x0,0.1,0.14,M.bus,P,(x0+x1)/2,2.75,zc+f*1.9);}
+    contain(P,x0,x0+34.8,zc,0.6,2.4);}
+  instCylY(P,0.045,1.4,M.ypipe,drops);
+  label(P,two?'Blå: tofase-CDU NeuCool MR375, 1 per 2 racker':'Hvit: enfase-CDU, blå: tofase-CDU i samme rad',-6,3.2,0);
+  label(P,'Mekanisk galleri med FCW-vegg',8,4.2,W/2-G/2);label(P,'Gule rør: anleggsvann '+(two?'32–38 °C':'26 °C'),10,4.3,7.5);
+  label(P,'AUX-rom',-L/2+2.8,H,0);label(P,'Lukket varmgang (10 % luftkjølt)',14,2.9,-6);
+  person(P,L/2-3,W/2-G-1.2);return P;}
+function buildJciChillers(){const P=new THREE.Group(),cols=11,rows=12,CL=12.2,CW=2.3,CH=2.6,gx=2.5,gz=3.4,n=131;
+  const body=new THREE.InstancedMesh(mGeo(CL,CH-0.5,CW,0.6,1.4),[M.coolFlat,M.coolFlat,M.fanTop,M.coolFlat,M.coolFlat,M.coolFlat],n),base=new THREE.InstancedMesh(new THREE.BoxGeometry(CL-0.2,0.5,CW-0.2),M.frame,n),o=new THREE.Object3D();
+  let k=0;for(let r=0;r<rows&&k<n;r++)for(let c=0;c<cols&&k<n;c++){const x=(c-(cols-1)/2)*(CL+gx),z=(r-(rows-1)/2)*(CW+gz);
+    o.position.set(x,0.5+(CH-0.5)/2,z);o.updateMatrix();body.setMatrixAt(k,o.matrix);o.position.y=0.25;o.updateMatrix();base.setMatrixAt(k,o.matrix);k++;}
+  body.castShadow=base.castShadow=true;body.receiveShadow=true;P.add(body,base);
+  const span=cols*(CL+gx);
+  for(let r=0;r<rows-1;r++){const z=(r-(rows-1)/2)*(CW+gz)+(CW+gz)/2;cylX(P,0.16,span,M.ypipe,0,0.7,z-0.3);cylX(P,0.16,span,M.ypipe,0,0.7,z+0.3);}
+  for(const dz of[-0.5,0.5])cylZ(P,0.45,rows*(CW+gz),M.ypipe,-span/2-2,0.9,dz*0+(dz*1.2));
+  label(P,'131 luftkjølte kjølere à opptil 3,5 MW',0,CH+2,0);label(P,'Samlerør anleggsvann',-span/2-2,2.2,0);
+  person(P,span/2+1.5,(rows/2)*(CW+gz));return P;}
+function buildJciCampus(){const P=new THREE.Group(),CX=140,AUX=16,DH=100,CUB=22,core=36,strips=[['mg',10],['dh',45],['mg',10],['mg',10],['dh',45],['mg',10]];
+  const mat={mg:M.coolFlat,dh:M.slab,aux:M.panelBody,cub:std(0xa39b8c,.3,.6),core:std(0x4b6f86,.3,.55)},Hs={mg:14,dh:12,aux:10,cub:8};
+  box(2*CX+10,18,core,mat.core,P,0,9,0);label(P,'Sentral kjerne · nettverk 105 MW',0,19.5,0);
+  const names={'-1,1':'Compute 4','1,1':'Compute 3','-1,-1':'Compute 1','1,-1':'Compute 2'};
+  for(const sx of[-1,1])for(const sz of[-1,1]){const g=grp(P,sx*CX/2,0,sz*(core/2));
+    const zA=sz*(AUX/2),zD=sz*(AUX+DH/2),zC=sz*(AUX+DH+CUB/2+4);
+    box(CX-4,Hs.aux,AUX,mat.aux,g,0,Hs.aux/2,zA);
+    let x=-CX/2+2;for(const [t,w] of strips){box(w-0.6,Hs[t],DH,mat[t],g,x+w/2,Hs[t]/2,zD);x+=w;}
+    box(CX-4,Hs.cub,CUB,mat.cub,g,0,Hs.cub/2,zC);
+    label(g,names[`${sx},${sz}`]+' · 220 MW',0,16,zD);
+    if(sx<0&&sz<0){label(g,'Datahall 110 MW',-CX/2+2+10+22.5,13,zD+sz*30);label(g,'Mekaniske gallerier',0,15.5,zD-sz*30);label(g,'AUX-rom',-30,11,zA);label(g,'CUB',0,9,zC);}}
+  person(P,CX+6,core/2+AUX+DH+CUB+6);return P;}
+
+
+/* ---------- reference model: Setesdal example (GLB from SketchUp via SimLab) ---------- */
+const REF={scene:null,loading:false,err:null,info:null,texOk:true};
+// The reference is pre-processed from the GLB (world transforms baked, doubled faces fixed) into setesdal-ref.json.
+// Geometry and JPEG images are decoded here with atob + createImageBitmap, because the artifact host blocks data: and blob: URLs.
+function b64dec(s2){const bin=atob(s2),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+async function loadRef(){if(REF.scene||REF.loading)return;REF.loading=true;
+  try{if(window.name==='fossefall-embed')throw new Error('Referansen er av i innebygd visning');const r=await fetch('setesdal-ref.json');if(!r.ok)throw new Error('HTTP '+r.status);const J=await r.json();
+    const tex=await Promise.all(J.img.map(async s2=>{try{const bm=await createImageBitmap(new Blob([b64dec(s2)],{type:'image/jpeg'}));const t=new THREE.Texture(bm);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;return t;}catch(e){return null;}}));
+    const R=new THREE.Group(),mats={};
+    for(const m of J.m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b64dec(m.p).buffer),3));
+      if(m.u)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(b64dec(m.u).buffer),2));g.computeVertexNormals();
+      const mat=m.k==='g'?new THREE.MeshStandardMaterial({map:tex[m.t]||null,color:tex[m.t]?0xffffff:0xbfc4bd,roughness:1,metalness:0}):(mats[m.c]||(mats[m.c]=new THREE.MeshStandardMaterial({color:m.c,roughness:.85,metalness:0,side:THREE.DoubleSide})));
+      const me=new THREE.Mesh(g,mat);me.receiveShadow=true;me.castShadow=m.k!=='g';if(m.k==='g')me.userData.base=m.t>0?'sat':'plan';R.add(me);}
+    REF.scene=R;REF.info=J.info;REF.texOk=tex.every(Boolean);}
+  catch(e){REF.err=String(e&&e.message||e);}
+  REF.loading=false;const L=LAYERS.find(l=>l.id==='ref');buildLayer(L);layout();if(focused===L)focus(L);else renderInfo();}
+function buildRef(){const P=new THREE.Group();
+  if(!REF.scene){if(!REF.err)loadRef();const ph=box(40,0.05,20,M.slab,P,0,0.025,0);ph.castShadow=false;label(P,REF.err?'Referansen kunne ikke lastes':'Laster referansemodell …',0,2,0);
+    if(REF.err)cur.extraInfo='Kunne ikke laste referansen: '+REF.err;return P;}
+  const R=REF.scene.clone(true);R.traverse(o=>{if(o.userData.base)o.visible=o.userData.base==='sat'?showSat:showPlan;});const W=grp(P);W.add(R);mov(cur.movs,W,'ref','Referanse Setesdal');
+  const c=REF.info;cur.extraInfo=`Referansemodellen er lastet fra din GLB-fil i riktig skala (meter), med planbilde og satellittbilde som teksturer (satellittbildet er av som standard, slå det på med knappen over)${REF.texOk?'':' (teksturene kunne ikke dekodes i denne nettleseren, så flatene vises grå)'}. Doble flater er rettet: korridoren hadde tak i samme høyde (4,1 m) som byggene den går inn i, og flere vegger lå i samme plan. ${c.fixed} bygningsvolumer er derfor trukket inn 3 cm per volum (største står urørt). De ${c.tiles} satellittbildene overlappet hverandre på kote 0, og planbildet lå bare 9 mm over dem. Nå ligger planbildet 1 cm under terreng og satellittbildene 6 og 11 cm under, så ingenting flimrer og dine egne lag ligger alltid oppå.${c.dups?` ${c.dups} identiske trekanter er fjernet.`:''} Modellen har ${c.blocks} geometrier, blant dem ${c.nCool} bokser på ca. 2,5 × 1,3 × 3,0 m (antatt tørrkjølere) og ${c.nTr} bokser på ca. 4,9 × 4,8 × 4,0 m (merket trafo i planen). Huk av laget sammen med Leviathan for å legge dem oppå hverandre, og bruk «Flytt og rotér» for å plassere referansen.`;
+  return P;}
+
+/* ---------- site, terrain grading, noise map, trees (Fossefall flow) ---------- */
+const SITE={addr:'',mat:'',lat:null,lon:null,elev:null,slope:3,dir:200,rough:1.2,grid:null,src:'slidere'};
+const TERR={mode:'balance',ratio:1.5,piers:true},NOISE={on:false,src:'cool',lwDC:88,lwGen:100,low:false},TREES={on:true,rows:2,spacing:9};
+// natural terrain relative to the site centre: Kartverket grid when fetched, otherwise slope + gentle undulation
+function natH(x,z){const g=SITE.grid;if(g){const fx=Math.max(0,Math.min(g.n-1.001,(x+g.E)/(2*g.E)*(g.n-1))),fz=Math.max(0,Math.min(g.n-1.001,(z+g.E)/(2*g.E)*(g.n-1))),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,h=(a,b)=>g.h[b*g.n+a];
+    return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v-g.h0;}
+  const s=SITE.slope/100,d=SITE.dir*Math.PI/180,r=SITE.rough;return -s*(x*Math.sin(d)-z*Math.cos(d))+r*(Math.sin(x/41+1.3)*Math.cos(z/57)+0.55*Math.sin((x+z)/23+0.7)+0.3*Math.cos((x-z)/13));}
+function pip(px,pz,P){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,zi]=P[i],[xj,zj]=P[j];if(((zi>pz)!==(zj>pz))&&(px<(xj-xi)*(pz-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
+function dSeg(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(px-ax-t*dx,pz-az-t*dz);}
+const NB=[[35,0x9ccf6a],[40,0xe6e05a],[45,0xf2b440],[50,0xee7a35],[55,0xd8402e],[60,0x8e2a6e]];
+function noiseSources(L){L.g.updateMatrixWorld(true);const inv=L.g.position,cl={},w=new V3();
+  L.g.traverse(o=>{const t=o.userData.noise;if(!t||!visChain(o))return;if(t==='dc'&&NOISE.src==='gen')return;if(t==='gen'&&NOISE.src==='cool')return;
+    o.getWorldPosition(w);const x=w.x-inv.x,z=w.z-inv.z,k=t+(Math.round(x/12))+','+Math.round(z/12),lw=t==='dc'?NOISE.lwDC-(NOISE.low?6:0):NOISE.lwGen;
+    const c=cl[k]||(cl[k]={x:0,z:0,e:0,n:0});c.x+=x;c.z+=z;c.n++;c.e+=10**(lw/10);});
+  return Object.values(cl).map(c=>({x:c.x/c.n,z:c.z/c.n,lw:10*Math.log10(c.e)}));}
+const lpAt=(src,x,z)=>{let e=0;for(const q of src){const r=Math.max(1,Math.hypot(q.x-x,q.z-z,1));e+=10**((q.lw-20*Math.log10(r)-8-0.005*r)/10);}return e>0?10*Math.log10(e):0;};
+function buildTerrain(L){
+  if(L.terr){L.g.remove(L.terr);dispose(L.terr);L.terr=null;}const P=L.fencePts;if(!P||!L.box)return;
+  const b=L.box,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,mg=110,x0=b.min.x-mg,x1=b.max.x+mg,z0=b.min.z-mg,z1=b.max.z+mg;
+  const cell=Math.max(2.5,Math.max(x1-x0,z1-z0)/180),nx=Math.ceil((x1-x0)/cell)+1,nz=Math.ceil((z1-z0)/cell)+1,N=nx*nz,A=cell*cell;
+  const H=new Float32Array(N),IN=new Uint8Array(N),D=new Float32Array(N),UN=new Uint8Array(N);
+  const rects=[];if(TERR.mode==='top'&&TERR.piers&&(L.opts.found||'pier')==='pier'){L.g.updateMatrixWorld(true);for(const f of L.feeds||[]){if(!f.m.pv)continue;const bb=new THREE.Box3().setFromObject(f.m.pv).translate(L.g.position.clone().negate());rects.push(bb);}}
+  let lo=1e9,hi=-1e9;
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*cell,z=z0+j*cell;H[k]=natH(x-cx,z-cz);IN[k]=pip(x,z,P)?1:0;
+    if(IN[k]){lo=Math.min(lo,H[k]);hi=Math.max(hi,H[k]);for(const r of rects)if(x>r.min.x&&x<r.max.x&&z>r.min.z&&z<r.max.z){UN[k]=1;break;}}
+    else{let d=1e9;for(let a=0;a<P.length;a++){const p1=P[a],p2=P[(a+1)%P.length];d=Math.min(d,dSeg(x,z,p1[0],p1[1],p2[0],p2[1]));}D[k]=d;}}
+  const T=new Float32Array(N);
+  const run=Ld=>{let cut=0,fill=0,mc=0,mf=0,sl=0;for(let k=0;k<N;k++){const o=H[k]-Ld;let t;if(IN[k])t=UN[k]?o:0;else{const lim=D[k]/TERR.ratio;t=Math.max(-lim,Math.min(lim,o));if(t!==o)sl+=A;}
+      T[k]=t;if(o>t){cut+=(o-t)*A;mc=Math.max(mc,o-t);}else if(t>o){fill+=(t-o)*A;mf=Math.max(mf,t-o);}}return {cut,fill,mc,mf,sl};};
+  let Ld=TERR.mode==='cut'?lo:TERR.mode==='top'?hi:null;
+  if(Ld===null){let a=lo,c=hi;for(let it=0;it<34;it++){const m=(a+c)/2,r=run(m);if(r.cut>r.fill)a=m;else c=m;}Ld=(a+c)/2;}
+  const R=run(Ld);L.terrRes={...R,Ld,lo,hi,mode:TERR.mode,elev:SITE.elev};
+  // mesh with vertex colours: grey pad, brown cut, sand fill, green untouched
+  const pos=new Float32Array(N*3),col=new Float32Array(N*3),uv=new Float32Array(N*2),c=new THREE.Color();
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,o=H[k]-Ld;pos.set([x0+i*cell,T[k]-0.03,z0+j*cell],k*3);uv.set([i/(nx-1),j/(nz-1)],k*2);
+    c.setHex(IN[k]&&!UN[k]?0xb9b8b0:o-T[k]>0.15?0xa98b67:T[k]-o>0.15?0xd9c48f:0x9fae86);col.set([c.r,c.g,c.b],k*3);}
+  const idx=[];for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i;idx.push(a,a+nx,a+1,a+1,a+nx,a+nx+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  const TG=new THREE.Group();L.terr=TG;L.g.add(TG);const tm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));tm.receiveShadow=true;TG.add(tm);
+  L.terrGrid={x0,z0,cell,nx,nz,T};
+  // columns down to the ground when the units stand on piers above the terrain
+  if(rects.length&&rects.length<=60)for(const r of rects){for(const [px,pz] of[[r.min.x+0.6,r.min.z+0.6],[r.max.x-0.6,r.min.z+0.6],[r.min.x+0.6,r.max.z-0.6],[r.max.x-0.6,r.max.z-0.6],[(r.min.x+r.max.x)/2,r.min.z+0.6],[(r.min.x+r.max.x)/2,r.max.z-0.6]]){
+    const tt=natH(px-cx,pz-cz)-Ld;if(tt<-0.2)box(0.3,-tt,0.3,M.black,TG,px,tt/2,pz);}}
+  // trees in rows outside the fence, skipping the access road and the gate
+  L.treeN=0;if(TREES.on){const pts=[],er=L.extRoad;
+    for(let row=0;row<TREES.rows;row++){const off=4+row*5;for(let a=0;a<P.length;a++){const [ax,az]=P[a],[bx,bz]=P[(a+1)%P.length],len=Math.hypot(bx-ax,bz-az);if(len<1)continue;
+      const nxv=(bz-az)/len,nzv=-(bx-ax)/len,cxp=(ax+bx)/2+nxv,czp=(az+bz)/2+nzv,sg=pip(cxp,czp,P)?-1:1;
+      for(let t=TREES.spacing/2+(row%2)*TREES.spacing/2;t<len;t+=TREES.spacing){const x=ax+(bx-ax)*t/len+sg*nxv*off,z=az+(bz-az)*t/len+sg*nzv*off;
+        if(pip(x,z,P))continue;if(er&&x>er.x0-3&&x<er.x1+3&&Math.abs(z-er.z)<er.w/2+3)continue;if(er&&Math.abs(x-er.gx)<7&&z>er.fz-1&&z<er.z)continue;pts.push([x,z]);}}}
+    if(pts.length){const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.25,1,6).translate(0,0.5,0),std(0x6b5440,0,.9),pts.length),crown=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,8).translate(0,0.5,0),std(0x3f6b45,0,.9),pts.length),o=new THREE.Object3D();
+      pts.forEach(([x,z],i)=>{const h=9+((i*37)%7),y=natH(x-cx,z-cz)-Ld;const gi=Math.round((x-x0)/cell),gj=Math.round((z-z0)/cell),ty=(gi>=0&&gi<nx&&gj>=0&&gj<nz)?T[gj*nx+gi]:y;
+        o.position.set(x,ty,z);o.scale.set(1,h*0.35,1);o.updateMatrix();trunk.setMatrixAt(i,o.matrix);o.position.set(x,ty+h*0.25,z);o.scale.set(2.2+((i*13)%5)*0.2,h*0.8,2.2+((i*13)%5)*0.2);o.updateMatrix();crown.setMatrixAt(i,o.matrix);});
+      trunk.castShadow=crown.castShadow=true;TG.add(trunk,crown);L.treeN=pts.length;}}
+  // noise overlay on the terrain
+  L.noiseRes=null;if(NOISE.on||STEP===6){const src=noiseSources(L);if(src.length){const cv=document.createElement('canvas');cv.width=nx;cv.height=nz;const cx2=cv.getContext('2d'),img=cx2.createImageData(nx,nz);let n45=0,d45=0;
+      for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,lp=lpAt(src,x0+i*cell,z0+j*cell);if(!IN[k]&&lp>=45){n45++;d45=Math.max(d45,D[k]);}
+        let bc=null;for(const [lv,hx] of NB)if(lp>=lv)bc=hx;if(bc!==null){img.data[k*4]=bc>>16;img.data[k*4+1]=(bc>>8)&255;img.data[k*4+2]=bc&255;img.data[k*4+3]=150;}}
+      cx2.putImageData(img,0,0);if(NOISE.on){const tx=new THREE.CanvasTexture(cv);tx.flipY=false;tx.colorSpace=THREE.SRGBColorSpace;tx.magFilter=THREE.LinearFilter;
+      const og=g.clone();const op=og.attributes.position;for(let k=0;k<N;k++)op.setY(k,op.getY(k)+0.12);const om=new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));om.renderOrder=5;TG.add(om);}
+      let fmax=0;for(let a=0;a<P.length;a++){const [ax,az]=P[a],[bx,bz]=P[(a+1)%P.length],len=Math.hypot(bx-ax,bz-az);for(let t=0;t<=len;t+=5)fmax=Math.max(fmax,lpAt(src,ax+(bx-ax)*t/len,az+(bz-az)*t/len));}
+      L.noiseRes={fmax,nb:L.nbPos?lpAt(src,L.nbPos.x,L.nbPos.z):null,d45,a45:n45*A,src:NOISE.src,n:src.length};}}
+  if(focused===L)renderFlow();}
+function rebuildTerr(){const L=LEV();if(L&&L.fencePts)buildTerrain(L);}
+/* ---------- support plant: transformer, gensets, stacks, zones ---------- */
+const SUP={leviathan:{it:o=>(o.levels||1)>1?1.77:1.77*(o.nIT??2)/2,units:o=>(o.units||1)*((o.mirrorRow||roadPos==='mid')&&!((o.levels||1)>1)?2:1)+(o.copies||[]).filter(c=>c.unit).length,trafo:true},orion:{it:10,trafo:true},crusoe:{it:3.5,trafo:true},gadu:{it:1.12,trafo:false},onecore:{it:10,trafo:false},infra:{it:30,trafo:false}};
+let roadTight=true, genAt='row', genDist=4, genAlong=1, genRot=0, roadPos='front', roadEnd='circle', genType='compact', trafoDist=10, trafoGroup=3, showFence=true, supDist=12, stackH=10, showSup=true, showZones=true, genMode='unit', fuelH=24, nbDist=30, roadW=6;
+const fmt0=v=>Math.round(v).toLocaleString('no'), f1=v=>String(Math.round(v*10)/10).replace('.',',');
+const M2={swept:new THREE.MeshBasicMaterial({color:0xe0912b,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide}),fence:new THREE.MeshStandardMaterial({color:0x8d9493,metalness:.5,roughness:.5,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}),road:std(0x3b3f42,0,.95),line:new THREE.MeshBasicMaterial({color:0xf4f4f0}),tank:std(0xd9dcd8,.4,.45),nb:std(0xbfc4c0,.1,.85),bund:std(0x9aa09c,0,.9),conc:std(0xb4b1a9,0,.95),red:new THREE.MeshBasicMaterial({color:0xd9483b})};
+function sizing(L){const c=SUP[L.id],u=c.units?c.units(L.opts||{}):1,load=(typeof c.it==='function'?c.it(L.opts||{}):c.it)*1.22,total=load*u,central=genMode==='central';
+  return {u,load:total,nT:c.trafo?u*Math.ceil(load/0.92/3.15):0,nG:central?Math.ceil(total/3.2)+1:u*Math.ceil(load/(genType==='compact'?2.4:2.2)),central,...GEN[genType][central?'central':'unit']};}
+// genset packages. Compact = open genset in a tight weather/sound enclosure (enclosure size is my estimate around the published open-set size)
+const GEN={cont:{unit:{gMVA:2.75,gMW:2.2,gLen:ISO.f40,gW:ISO.W,gH:ISO.HC,gName:'40 fots container (Cat 3516C-klasse)'},central:{gMVA:4,gMW:3.2,gLen:ISO.f45,gW:ISO.W,gH:3.2,gName:'45 fots container'}},
+  compact:{unit:{gMVA:3,gMW:2.4,gLen:7.6,gW:3.0,gH:3.4,gName:'kompakt kapsling rundt Cummins C3000 D5 (åpent aggregat 5,67 × 2,31 × 2,71 m)'},central:{gMVA:4,gMW:3.2,gLen:8.3,gW:2.8,gH:3.4,gName:'kompakt kapsling rundt mtu 20V4000 DS4000 (åpent aggregat 6,34 × 1,81 × 2,42 m)'}}};
+function localBox(g){const p=g.position.clone();g.position.set(0,0,0);g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);g.position.copy(p);g.updateMatrixWorld(true);return b;}
+function fenceSeg(F,ax,az,bx,bz,h){const len=Math.hypot(bx-ax,bz-az);if(len<0.1)return;const ry=-Math.atan2(bz-az,bx-ax),mx=(ax+bx)/2,mz=(az+bz)/2;
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(len,h),M2.fence);pl.position.set(mx,h/2,mz);pl.rotation.y=ry;pl.renderOrder=2;F.add(pl);
+  for(const y of[h,0.15]){const r=box(len,0.05,0.05,M.grey,F,mx,y,mz);r.rotation.y=ry;}
+  const n=Math.max(1,Math.round(len/3)),pts=[];for(let i=0;i<=n;i++){const t=i/n;pts.push([ax+(bx-ax)*t,h/2,az+(bz-az)*t]);}instCylY(F,0.04,h,M.grey,pts);}
+function fence(F,x0,z0,x1,z1,gx,gw){const h=2.4;fenceSeg(F,x0,z0,x1,z0,h);fenceSeg(F,x1,z0,x1,z1,h);fenceSeg(F,x0,z1,x0,z0,h);fenceSeg(F,x1,z1,gx+gw/2,z1,h);fenceSeg(F,gx-gw/2,z1,x0,z1,h);
+  for(const gxx of[gx-gw/2,gx+gw/2])cylY(F,0.1,0,h+0.3,M.frame,gxx,z1);}
+function fencePoly(F,pts,gx,gw,gz){const h=2.4;for(let i=0;i<pts.length;i++){const [ax,az]=pts[i],[bx,bz]=pts[(i+1)%pts.length];
+    if(Math.abs(az-gz)<0.01&&Math.abs(bz-gz)<0.01&&gx>Math.min(ax,bx)&&gx<Math.max(ax,bx)){const sg=Math.sign(bx-ax);fenceSeg(F,ax,az,gx-sg*gw/2,az,h);fenceSeg(F,gx+sg*gw/2,az,bx,bz,h);}else fenceSeg(F,ax,az,bx,bz,h);}
+  for(const g of[gx-gw/2,gx+gw/2])cylY(F,0.1,0,h+0.3,M.frame,g,gz);}
+function ring(p,r,col,x,z){const m=new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1,r-0.35),r+0.35,180),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.6,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(x,0.06,z);m.renderOrder=3;p.add(m);return m;}
+function addSupport(L){
+  for(const k of['sup','zones','terr'])if(L[k]){L.g.remove(L[k]);dispose(L[k]);L[k]=null;}
+  for(let i=anchors.length-1;i>=0;i--)if(anchors[i].layer===L&&anchors[i].supA){anchors[i].el.remove();anchors.splice(i,1);}
+  L.dimGroups=(L.dimGroups||[]).filter(g=>!g.userData.sup);L.supInfo=null;L.turn=null;L.smovs=[];const c=SUP[L.id];if(!c){L.box=L.box0;return;}
+  const s=sizing(L);cur=L;const b=L.box0,RPc=13,tight=roadTight&&!!SUP[L.id],zdrT=b.max.z+2+roadW/2,tcxT=b.max.x+2+RPc,z0=tight?Math.max(b.max.z+supDist,zdrT+roadW/2+3):b.max.z+supDist,S=grp(L.g);L.sup=S;S.visible=showSup;S.userData.supS=true;
+  // sides with a service road in front of the units (2 m clear, then the road); transformers move out beyond it
+  const fr=L.feeds&&L.feeds.length?[-1,1].filter(d=>L.feeds.some(q=>q.dir===d)):[],td=fr.length?Math.max(trafoDist,2+roadW+1.5):trafoDist,Rr=10;
+  const xrL=b.min.x-2-roadW/2,xrR=b.max.x+2+roadW/2,lines=[];
+  const BL=L.blocks&&L.blocks.length?L.blocks:[{x0:b.min.x,x1:b.max.x}];
+  if(L.mids&&L.mids.length)for(const xm of L.mids)lines.push({x:xm,main:true,mid:true});
+  const FR=[];if(fr.length){L.g.updateMatrixWorld(true);const inv=L.g.position.clone().negate();
+    for(const f of L.feeds){if(!f.dir||!f.m.pv)continue;const bb=new THREE.Box3().setFromObject(f.m.pv).translate(inv),ed=f.dir<0?bb.min.x:bb.max.x;
+      let c=FR.find(q=>q.dir===f.dir&&Math.abs(q.edge-ed)<1.5);if(!c){c={dir:f.dir,edge:ed,z0:bb.min.z,z1:bb.max.z};FR.push(c);}
+      c.edge=f.dir<0?Math.min(c.edge,ed):Math.max(c.edge,ed);c.z0=Math.min(c.z0,bb.min.z);c.z1=Math.max(c.z1,bb.max.z);f.cl=c;}}
+  for(const c of FR)lines.push({x:c.edge+c.dir*(2+roadW/2),main:true,d:c.dir,edge:c.edge,z0:c.z0});void BL;
+  if(lines.length&&roadEnd==='loop'){if(!lines.some(q=>q.x<b.min.x))lines.push({x:xrL});if(!lines.some(q=>q.x>b.max.x))lines.push({x:xrR});}
+  const avoid=(tight?[[tcxT-RPc-2,tcxT+RPc+2]]:lines.map(q=>[q.x-roadW/2-2.5,q.x+roadW/2+8])).sort((p,q)=>p[0]-q[0]),clear=(x0,w)=>{for(const [a1,a2] of avoid)if(x0<a2&&x0+w>a1)x0=a2;return x0;};
+  const lab=(g,t,x,y,z)=>{label(g,t,x,y,z);const an=anchors[anchors.length-1];an.grp=g;an.supA=true;};
+  let x=b.min.x;const DS=dimGroup(S,true);
+  const GL=s.gLen,GW=s.gW,GH=s.gH,perRow=Math.max(2,Math.floor(Math.max(b.max.x-b.min.x,40)/(GL+3)));let gb=new THREE.Box3(),gcur=b.min.x,gx0=null;
+  const atU=L.genUnits&&L.genUnits.length;if(atU){L.g.updateMatrixWorld(true);for(const Gg of L.genUnits){const bb=new THREE.Box3().setFromObject(Gg);bb.translate(L.g.position.clone().negate());gb.union(bb);}}
+  for(let i=0;i<(atU?0:s.nG);i++){const r=Math.floor(i/perRow),cc=i%perRow;if(cc===0)gcur=b.min.x;const gxa=clear(gcur,GL);gcur=gxa+GL+3;const cx=gxa+GL/2,cz=z0+r*(GW+4)+GW/2,sx=cx-GL/2+1.5;if(gx0===null)gx0=gxa;
+    container(S,GL,M.gen,cx,0,cz,0,gensetInterior,GW,GH).userData.noise='gen';cylY(S,s.central?0.35:0.3,GH,stackH,M.grey,sx,cz);cylY(S,s.central?0.39:0.34,stackH-0.05,stackH+0.12,M.black,sx,cz);
+    box(1.2,0.7,0.9,M.grey,S,sx,GH+0.35,cz);gb.expandByPoint(new V3(cx-GL/2,0,cz-GW/2));gb.expandByPoint(new V3(cx+GL/2,0,cz+GW/2));
+    if(i===0){lab(S,`Aggregat ${s.central?`${s.nG-1}+1`:s.nG} × ${f1(s.gMVA)} MVA, ${genType==='compact'?'kompakt':'container'} ${mm(GL)} × ${mm(GW)}`,cx+2,GH+1.2,cz);lab(S,`Pipe Ø${s.central?'0,7':'0,6'} m × ${f1(stackH)} m`,sx,stackH+0.8,cz);}}
+  let xEnd=atU?b.max.x:Math.max(x,gb.isEmpty()?x:gb.max.x);
+  // bulk fuel tanks in bund
+  const fuelL=s.load*1000*0.264*fuelH,nTk=fuelH>0?Math.ceil(fuelL/50000):0;let tb=null;
+  if(nTk){const per=Math.min(nTk,4),tx0=clear(xEnd+8,per*4.4+0.4),tz=z0+2;
+    for(let i=0;i<nTk;i++){const cxk=tx0+(i%per)*4.4+1.6,czk=tz+Math.floor(i/per)*9.2+4;cylZ(S,1.5,7.5,M2.tank,cxk,1.9,czk);for(const dz of[-2.6,2.6])box(2.6,0.4,0.4,M.frame,S,cxk,0.2,czk+dz);}
+    const bw=per*4.4+0.4,bd=Math.ceil(nTk/per)*9.2+0.4,bx=tx0+bw/2-0.2,bz=tz+bd/2-0.2+0.0;
+    for(const [w,d,xx,zz] of[[bw,0.25,bx,tz-0.2],[bw,0.25,bx,tz+bd-0.2],[0.25,bd,tx0-0.2,bz],[0.25,bd,tx0+bw-0.2,bz]])box(w,1.0,d,M2.bund,S,xx,0.5,zz);
+    lab(S,`Lagertank ${fmt0(fuelL/1000)} m³ (${nTk} × 50 m³) i oppsamlingskar`,bx,4.4,bz);tb={x1:tx0+bw,z1:tz+bd};xEnd=Math.max(xEnd,tx0+bw);}
+  if(z0-b.max.z<8){const wx0=b.min.x-1,wx1=xEnd+1;void gx0;box(wx1-wx0,4,0.3,M.slab,S,(wx0+wx1)/2,2,tight?z0-1.5:b.max.z+supDist/2);lab(S,'Brannvegg REI 120 (avstand under 8 m)',(wx0+wx1)/2,4.5,b.max.z+supDist/2);}
+  // transformers in front of each unit's power end (follow mirroring), outside the fence, grouped 1–3
+  let nGrp=0,hasR=false;const zTr={'-1':[1e9,-1e9],'1':[1e9,-1e9]};
+  if(s.nT){L.g.updateMatrixWorld(true);let sides;
+    if(L.feeds&&L.feeds.length){const per=Math.max(1,Math.round(s.nT/L.feeds.length));
+      const grpS={};for(const f of L.feeds){if(!f.dir||!f.m.pv)continue;const bb=new THREE.Box3().setFromObject(f.m.pv).translate(L.g.position.clone().negate()),zc=(bb.min.z+bb.max.z)/2;
+        const ed=f.cl?f.cl.edge:(f.dir<0?bb.min.x:bb.max.x);const k2=f.dir+'|'+Math.round(ed*10);(grpS[k2]=grpS[k2]||{dir:f.dir,edge:ed,zs:[]});for(let i=0;i<per;i++)grpS[k2].zs.push(zc);}
+      sides=Object.values(grpS);for(const sd of sides)sd.zs.sort((p,q)=>p-q);}
+    else sides=[{dir:-1,zs:Array.from({length:s.nT},(_,i)=>b.min.z+(i+0.5)*(b.max.z-b.min.z)/s.nT)}];
+    let first=true;
+    for(const sd of sides){if(!sd.zs.length)continue;const edge=sd.edge??(sd.dir<0?b.min.x:b.max.x),tx=edge+sd.dir*(td+1.3);if(sd.dir>0)hasR=true;
+      for(let gi=0;gi*trafoGroup<sd.zs.length;gi++){const ch=sd.zs.slice(gi*trafoGroup,(gi+1)*trafoGroup),cnt=ch.length,w=cnt*3.6+(cnt-1)*0.6,zc=ch.reduce((p,q)=>p+q,0)/cnt;nGrp++;
+        {const zz=zTr[sd.dir];zz[0]=Math.min(zz[0],zc-w/2-0.9);zz[1]=Math.max(zz[1],zc+w/2+0.9);}const TG=grp(S);
+        const pd=mesh(new THREE.BoxGeometry(4.4,0.3,w+1.4),M2.conc,TG,tx+sd.dir*0.5,0.15,zc);pd.castShadow=false;
+        for(let j=0;j<cnt;j++){const zz=zc-w/2+1.8+j*4.2;box(2.6,2.7,3.6,M.power,TG,tx,0.3+1.35,zz);for(const sz of[-1,1])box(0.04,0.8,0.9,M.louver,TG,tx-sd.dir*1.32,1.9,zz+sz*0.9);box(1.2,2.2,1.4,M.panelBody,TG,tx+sd.dir*1.9,1.4,zz);}
+        const ct=mesh(new THREE.BoxGeometry(Math.abs(edge-(tx-sd.dir*1.3)),0.05,0.5),M.black,S,(edge+tx-sd.dir*1.3)/2,0.04,zc);ct.castShadow=false;
+        mov(L.smovs,TG,`t${sd.dir<0?'V':'H'}${Math.round(edge)}_${gi}`,`Trafogruppe ${nGrp} (${cnt} stk)`).sup=true;
+        if(first){lab(TG,`Trafo ${s.nT} × 3,15 MVA, ${trafoGroup} per gruppe, utenfor gjerdet`,tx,3.9,zc);first=false;}
+        if(gi===0)dim(DS,edge,zc+w/2+1.6,edge+sd.dir*td,zc+w/2+1.6,0.15,`${mm(td)} foran enhetene`);}}
+    applyMovs(S,L.smovs,L);}
+  applyCopies(L,true);
+  // fence around the installation, gate towards the access road
+  const FB=b.clone();if(!gb.isEmpty()&&!atU)FB.union(gb);if(tb)FB.expandByPoint(new V3(tb.x1,0,tb.z1));
+  // internal drive along the support row and a turning area for semi-trailers (EU swept circle R 12,5 / 5,3 m)
+  const RO=12.5,RI=5.3,RP=13.0,zdr=tight?zdrT:FB.max.z+1.5+roadW/2,tcx=tight?tcxT:FB.max.x+2+RP,tcz=tight?zdrT+RP-roadW/2:zdr;
+  const xd0=Math.min(FB.min.x,...lines.map(q=>q.x-roadW/2));L.hammer=null;const RD={len:tcx-xd0,area:(tcx-xd0)*roadW+Math.PI*RP*RP,circ:1,ham:0};const dr=mesh(new THREE.BoxGeometry(tcx-xd0,0.04,roadW),M2.road,S,(xd0+tcx)/2,0.03,zdr);dr.castShadow=false;
+  const road=(x0r,z0r,x1r,z1r)=>{{const w=Math.abs(x1r-x0r),h=Math.abs(z1r-z0r);RD.len+=Math.max(w,h);RD.area+=w*h;}const r=mesh(new THREE.BoxGeometry(Math.abs(x1r-x0r),0.04,Math.abs(z1r-z0r)),M2.road,S,(x0r+x1r)/2,0.031,(z0r+z1r)/2);r.castShadow=false;FB.expandByPoint(new V3(Math.min(x0r,x1r),0,Math.min(z0r,z1r)));FB.expandByPoint(new V3(Math.max(x0r,x1r),0,Math.max(z0r,z1r)));};
+  let swN=0;const sweep=(x0s,z0s,th,cmds,t)=>{sweptMesh(S,simTruck(x0s,z0s,th,cmds),t&&swN===0?t:null);swN++;};
+  const ST='Sporingskurve semitrailer 16,5 m (ytre R ≈ 12,5 m)';
+  if(lines.length){const zBot=b.min.z-2-roadW/2,loop=roadEnd==='loop'&&lines.length>=2,xs=lines.map(q=>q.x);
+    for(const q of lines){const xr=q.x,zb=loop||q.z0==null?zBot:q.z0-2-roadW/2;q.zb=zb;road(xr-roadW/2,zb-roadW/2,xr+roadW/2,zdr);
+      if(q.main){lab(S,q.mid?`Midtvei ${f1(roadW)} m, 2 m fra enhetene på hver side`:`Vei ${f1(roadW)} m, 2 m foran enhetene`,xr,1.2,(b.min.z+b.max.z)/2);
+        if(q.d)dim(DS,q.edge,b.min.z+3,xr-q.d*roadW/2,b.min.z+3,0.15,'2 m');dim(DS,xr-roadW/2,b.min.z+5,xr+roadW/2,b.min.z+5,0.15,mm(roadW));}
+      // corner from the internal drive into this road
+      const st=Math.max(2,Math.min(18,tcx-(xr+Rr)));sweep(xr+Rr+st,zdr,Math.PI,[['S',st],['A',Rr,Math.PI/2],['S',12]],ST);
+      const fil=mesh(new THREE.BoxGeometry(5,0.04,5),M2.road,S,xr+roadW/2+2.5,0.03,zdr-roadW/2-2.5);fil.castShadow=false;}
+    if(loop){const xa=Math.min(...xs),xb=Math.max(...xs);road(xa-roadW/2,zBot-roadW/2,xb+roadW/2,zBot+roadW/2);sweep(xa,zBot+Rr+10,-Math.PI/2,[['S',10],['A',Rr,Math.PI/2],['S',12]]);sweep(xb-Rr-10,zBot,0,[['S',10],['A',Rr,Math.PI/2],['S',12]]);
+      for(const xr of[xa,xb]){const fil=mesh(new THREE.BoxGeometry(5,0.04,5),M2.road,S,xr+(xr===xa?1:-1)*(roadW/2+2.5),0.03,zBot+roadW/2+2.5);fil.castShadow=false;}
+      lab(S,'Sløyfe: veien går rundt, ingen rygging',(xa+xb)/2,1.2,zBot);}
+    else{const placed=[];for(const q of lines.filter(q2=>q2.main).sort((p2,q2)=>p2.x-q2.x)){const xr=q.x;
+      if(roadEnd==='hammer'){// T-shaped hammerhead: forward into one arm, reverse across into the other, forward out (three-point turn)
+        const zc=q.zb,p1=simTruck(xr,zc+Rr+8,-Math.PI/2,[['S',8],['A',Rr,-Math.PI/2],['S',4]]),e1=p1[p1.length-1];
+        const p2=simTruck(e1.x,zc,Math.PI,[['S',-(xr+Rr-e1.x)]]),p3=simTruck(xr+Rr,zc,Math.PI,[['A',Rr,-Math.PI/2],['S',8]]);
+        const sw=sweptMesh(S,[p1,p2,p3],null),[bx0,,bx1]=sw.box,aL=xr-bx0-1,aR=bx1-xr-1;
+        road(xr-aL,zc-roadW/2,xr+aR,zc+roadW/2);for(const e of[-1,1]){const fil=mesh(new THREE.BoxGeometry(6,0.04,6),M2.road,S,xr+e*(roadW/2+3),0.03,zc+roadW/2+3);fil.castShadow=false;}
+        FB.expandByPoint(new V3(sw.box[0],0,sw.box[1]));FB.expandByPoint(new V3(sw.box[2],0,sw.box[3]));
+        lab(S,`Vendehammer for vogntog: armer ${f1(aL)} m og ${f1(aR)} m (inn, rygge over, ut)`,xr,1.4,zc-1);dim(DS,xr-aL,zc-roadW/2-1.5,xr,zc-roadW/2-1.5,0.15,mm(aL));dim(DS,xr,zc-roadW/2-1.5,xr+aR,zc-roadW/2-1.5,0.15,mm(aR));
+        L.hammer={aL,aR};RD.ham++;}
+      else{const zc=q.zb-RP+roadW/2,near=placed.find(p2=>Math.abs(p2.x-xr)<2*RP+2&&Math.abs(p2.z-zc)<2*RP);
+        if(near){road(Math.min(xr,near.x)-roadW/2,zc-roadW/2,Math.max(xr,near.x)+roadW/2,zc+roadW/2);road(xr-roadW/2,zc,xr+roadW/2,q.zb);continue;}placed.push({x:xr,z:zc});RD.circ++;RD.area+=Math.PI*RP*RP;const t2=mesh(new THREE.CircleGeometry(RP,64),M2.road,S,xr,0.031,zc);t2.rotation.x=-Math.PI/2;t2.castShadow=false;
+        const w2=mesh(new THREE.RingGeometry(RI,RO,96),M2.swept,S,xr,0.045,zc);w2.rotation.x=-Math.PI/2;w2.renderOrder=3;lab(S,'Snuplass i enden av veien (R 12,5 / 5,3 m)',xr,1.4,zc);
+        FB.expandByPoint(new V3(xr-RP,0,zc-RP));FB.expandByPoint(new V3(xr+RP,0,zc+RP));}}}}
+  if(L.svc){const v=L.svc;RD.len+=v.z1-v.z0;RD.area+=(v.z1-v.z0)*v.w+(v.apronA||0);road(v.x-v.w/2,v.z1-0.5,v.x+v.w/2,zdr);const st=Math.max(2,Math.min(18,tcx-(v.x+Rr)));sweep(v.x+Rr+st,zdr,Math.PI,[['S',st],['A',Rr,Math.PI/2],['S',10]],ST);}
+  const tdk=mesh(new THREE.CircleGeometry(RP,64),M2.road,S,tcx,0.031,tcz);tdk.rotation.x=-Math.PI/2;tdk.castShadow=false;
+  const sw=mesh(new THREE.RingGeometry(RI,RO,96),M2.swept,S,tcx,0.045,tcz);sw.rotation.x=-Math.PI/2;sw.castShadow=false;sw.renderOrder=3;
+  lab(S,'Snuplass inne på området: ytre R 12,5 m, indre R 5,3 m (vogntog)',tcx,1.4,tcz);lab(S,`Intern kjørevei ${f1(roadW)} m`,(FB.min.x+tcx)/2-8,1.2,zdr);
+  dim(DS,tcx,tcz,tcx+RO,tcz,0.15,'R 12,5 m');dim(DS,tcx,tcz,tcx,tcz-RI,0.15,'R 5,3 m');
+  FB.expandByPoint(new V3(tcx+RP,0,tcz+RP));FB.expandByPoint(new V3(tcx-RP,0,tcz-RP));FB.expandByPoint(new V3(FB.min.x,0,zdr+roadW/2));
+  const mg=1.5,mgx=Math.max(0.8,Math.min(3,td-0.8)),xLn=lines.some(q=>q.x<b.min.x)?xrL-roadW/2-0.8:b.min.x-mgx,xRn=lines.some(q=>q.x>b.max.x)?xrR+roadW/2+0.8:b.max.x+mgx;
+  const fx0=Math.min(FB.min.x-mg,xLn),fx1=Math.max(FB.max.x+mg,xRn),fz0=FB.min.z-mg,fz1=FB.max.z+mg,gxm=tcx;
+  const F=grp(S);F.visible=showFence;L.fence=F;const fpts=[[fx0,fz0],[fx1,fz0]],cl=v=>Math.max(fz0+0.4,Math.min(fz1-0.4,v));
+  if(zTr['1'][1]>zTr['1'][0]&&xRn<fx1-0.5)fpts.push([fx1,cl(zTr['1'][0])],[xRn,cl(zTr['1'][0])],[xRn,cl(zTr['1'][1])],[fx1,cl(zTr['1'][1])]);
+  fpts.push([fx1,fz1],[fx0,fz1]);
+  if(zTr['-1'][1]>zTr['-1'][0]&&xLn>fx0+0.5)fpts.push([fx0,cl(zTr['-1'][1])],[xLn,cl(zTr['-1'][1])],[xLn,cl(zTr['-1'][0])],[fx0,cl(zTr['-1'][0])]);
+  fencePoly(F,fpts,gxm,8,fz1);L.fencePts=fpts;
+  {let per=0,ar=0;for(let i=0;i<fpts.length;i++){const [ax,az]=fpts[i],[bx2,bz2]=fpts[(i+1)%fpts.length];per+=Math.hypot(bx2-ax,bz2-az);ar+=ax*bz2-bx2*az;}L.fenceSum={per,area:Math.abs(ar)/2};}
+  if(L.mids&&L.mids.length&&s.nT){const ml=[],zt=fz0-3.6,nPB=Math.ceil(s.nT/L.mids.length);
+    for(let mb=0;mb<L.mids.length;mb++){const nT2=Math.min(nPB,s.nT-mb*nPB),ng=Math.ceil(nT2/trafoGroup);
+    for(let gi=0;gi<ng;gi++){const cnt=Math.min(trafoGroup,nT2-gi*trafoGroup),w=cnt*3.6+(cnt-1)*0.6,xc=L.mids[mb]+(gi-(ng-1)/2)*(w+3),TG=grp(S);nGrp++;
+      const pd=mesh(new THREE.BoxGeometry(w+1.4,0.3,4.4),M2.conc,TG,xc,0.15,zt);pd.castShadow=false;
+      for(let j=0;j<cnt;j++){const xx=xc-w/2+1.8+j*4.2;box(3.6,2.7,2.6,M.power,TG,xx,1.65,zt);box(1.4,2.2,1.2,M.panelBody,TG,xx,1.4,zt-1.9);}
+      mov(ml,TG,'tM'+mb+'_'+gi,`Trafogruppe ${nGrp} (${cnt} stk)`).sup=true;if(!gi&&!mb)lab(TG,`Trafo ${s.nT} × 3,15 MVA samlet ved enden av midtveiene, utenfor gjerdet`,xc,3.9,zt);}}
+    applyMovs(S,ml,L);L.smovs.push(...ml);}
+  dim(DS,fx0,fz0-2.2,fx1,fz0-2.2,0.15,`Inngjerdet område ${mm(fx1-fx0)}`);dim(DS,fx1+2.2,fz0,fx1+2.2,fz1,0.15,mm(fz1-fz0));
+  // articulated semi for the turning demo (tractor + tank trailer, hidden until played)
+  {const T=tractor(S,0,0),Tr=grp(S);tankTrailerParts(Tr,1.6);T.visible=Tr.visible=false;L.turn={T,Tr,cx:tcx,cz:tcz,t:-1};}
+  {label(F,'Gjerde 2,4 m med port 8 m mot atkomstveien',gxm,3.2,fz1);const an=anchors[anchors.length-1];an.grp=F;an.supA=true;}
+  // logistics: access road, turning area, fuel truck bay
+  const E=localBox(L.g),rz=E.max.z+3+roadW/2,rx0=E.min.x-10,rx1=E.max.x+12;
+  const rd=mesh(new THREE.BoxGeometry(rx1-rx0,0.04,roadW),M2.road,S,(rx0+rx1)/2,0.03,rz);rd.castShadow=false;
+  for(const e of[-1,1]){const ln=mesh(new THREE.BoxGeometry(rx1-rx0,0.02,0.12),M2.line,S,(rx0+rx1)/2,0.06,rz+e*(roadW/2-0.2));ln.castShadow=false;}
+  const cn=mesh(new THREE.BoxGeometry(8,0.04,rz-fz1),M2.road,S,gxm,0.032,(fz1+rz)/2);cn.castShadow=false;RD.len+=rz-fz1;RD.area+=8*(rz-fz1);L.roadSum={...RD,ak:rx1-rx0};
+  lab(S,`Atkomstvei ${f1(roadW)} m`,(rx0+rx1)/2,1.2,rz);L.extRoad={x0:rx0,x1:rx1,z:rz,w:roadW,gx:gxm,fz:fz1};
+  {const st=Math.max(2,Math.min(16,rx1-(gxm+Rr)));sweep(gxm+Rr+st,rz,Math.PI,[['S',st],['A',Rr,Math.PI/2],['S',Math.max(4,rz-fz1+4)]]);const fil=mesh(new THREE.BoxGeometry(6,0.04,6),M2.road,S,gxm+4+3,0.03,rz-roadW/2-3);fil.castShadow=false;}
+  if(tb){fuelTruck(S,Math.min(tcx-RP-1,tb.x1+8),zdr);lab(S,'Tankbil inne på området (ca. 16,5 m)',tb.x1-4,4.8,zdr);}
+  // neighbouring building on -x side, distance from nearest installation
+  const B0=localBox(L.g),nbx=B0.min.x-nbDist-12,nbz=(B0.min.z+B0.max.z)/2;L.nbPos={x:nbx,z:nbz};
+  box(24,9,14,M2.nb,S,nbx,4.5,nbz);const dl=mesh(new THREE.BoxGeometry(nbDist,0.06,0.25),nbDist<8?M2.red:M.black,S,B0.min.x-nbDist/2,0.12,nbz);dl.castShadow=false;
+  lab(S,`Nabobygg ${nbDist} m${nbDist<8?': krever brannskille (TEK17 § 11-6)':''}`,B0.min.x-nbDist/2,1.2,nbz);
+  {dim(DS,b.min.x-1.5,b.max.z,b.min.x-1.5,z0,0.15,`${mm(z0-b.max.z)} til støtteanlegg`);dim(DS,rx0+4,rz-roadW/2,rx0+4,rz+roadW/2,0.15,mm(roadW));
+   dim(DS,B0.min.x-nbDist,nbz+2,B0.min.x,nbz+2,0.15,`${nbDist} m til nabobygg`);dimV(DS,gx0+1.5,z0-0.6,0,stackH,`Pipe ${mm(stackH)}`);}
+  L.box=localBox(L.g);
+  const Z=grp(L.g);L.zones=Z;Z.visible=showZones;let r45=0,r55=0;
+  if(s.nG){const f=8,pts=[[gb.min.x-f,gb.min.z-f],[gb.max.x+f,gb.min.z-f],[gb.max.x+f,gb.max.z+f],[gb.min.x-f,gb.max.z+f]].map(([a2,c2])=>new V3(a2,0.08,c2));
+    Z.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xd9483b})));
+    lab(Z,'8 m brannavstand rundt aggregatene',gb.max.x+f,0.6,gb.max.z+f);
+    const run=s.central?s.nG-1:s.nG,Lp=(s.central?78:75)+10*Math.log10(run),gc=gb.getCenter(new V3());r45=7*10**((Lp-45)/20);r55=7*10**((Lp-55)/20);
+    ring(Z,r45,0xe0912b,gc.x,gc.z);ring(Z,r55,0xd9483b,gc.x,gc.z);
+    lab(Z,`45 dB Lnight ≈ ${fmt0(r45)} m`,gc.x,0.6,gc.z+r45);lab(Z,`55 dB Lden ≈ ${fmt0(r55)} m`,gc.x,0.6,gc.z+r55);}
+  {const NU=s.u,R=L.roadSum||{len:0,area:0,circ:0,ham:0,ak:0},Fs=L.fenceSum||{per:0,area:0},it=(typeof SUP[L.id].it==='function'?SUP[L.id].it(L.opts):SUP[L.id].it)*NU;
+    L.sum=[['Enheter',fmt0(NU)],['IT-effekt',`${f1(it)} MW`],...(L.id==='leviathan'?[['GPU-er',fmt0(((L.opts.levels||1)>1?576:288*(L.opts.nIT??2))*NU)],['Tørrkjølere',fmt0(L.coolN||0)]]:[]),
+      ['Trafo 3,15 MVA',fmt0(s.nT)],['Aggregat',`${fmt0(atU?L.genUnits.length:s.nG)} × ${f1(s.gMVA)} MVA`],['Lagertank',nTk?`${fmt0(fuelL/1000)} m³`:'ingen'],
+      ['Vei inne på området',`${fmt0(R.len)} m (${fmt0(R.area)} m²)`],['Snuplass / vendehammer',`${R.circ} / ${R.ham}`],['Atkomstvei langs tomta',`${fmt0(R.ak)} m`],
+      ['Gjerde',`${fmt0(Fs.per)} m`],['Inngjerdet areal',`${fmt0(Fs.area)} m² (${f1(Fs.area/1000)} daa)`]];}
+  L.supInfo=`${s.nT?`Trafo: ${s.nT} × 3,15 MVA i ${nGrp} ${nGrp>1?'grupper':'gruppe'} med inntil ${trafoGroup} per gruppe, ${mm(td)} foran kraftenden på hver enhet og utenfor gjerdet, på egen betongplate.${td>trafoDist?` Trafoene er flyttet ut fra ${trafoDist} m for å gi plass til veien foran enhetene.`:''} Trafoene følger speilvendingen: står enheten speilvendt, flyttes trafoen til den siden enheten vender mot.${' Gjerdet har innhakk der trafoene står, så de alltid er utenfor.'} `:'Trafo: inngår i anlegget. '}Gjerde 2,4 m rundt anlegget med 8 m port mot atkomstveien. ${lines.length?`${L.mids&&L.mids.length?`Midtveien (${f1(roadW)} m) går mellom de to rekkene med 2 m fri sone mot enhetene på hver side, og trafoene står samlet ved enden utenfor gjerdet.`:`Foran enhetene er det 2 m fri sone og deretter ${f1(roadW)} m vei.`} Veien ender ${roadEnd==='loop'?'i en sløyfe rundt enhetene, så vogntog aldri må rygge':roadEnd==='hammer'?`i en vendehammer for vogntog med armer på ca. ${L.hammer?f1(L.hammer.aL):'–'} og ${L.hammer?f1(L.hammer.aR):'–'} m (kjør inn i den ene armen, rygg over i den andre, kjør ut). Armlengdene er beregnet fra sporingsmodellen; kommunale normer etter N100 gir rundt 15–20 m, så dette er på den trygge siden`:'i en snuplass med ytre radius 12,5 m og indre 5,3 m'}. Sporingskurvene for semitrailer viser feltet bilen trenger i hjørnene, beregnet med akselavstand 3,8 m, kingpin–boggi 8,3 m og ytre radius ca. 12,5 m. `:''}${L.svc?'Serviceveien langs heisportene er koblet til den interne kjøreveien, med sporingskurve i krysset. ':''}Inne på området er det intern kjørevei ${tight?'rett langs enhetene, med aggregater og tank på den andre siden av veien,':'langs aggregater og tank'} og en snuplass dimensjonert for vogntog med ytre radius 12,5 m og indre radius 5,3 m, slik at semitrailer og tankbil kan snu uten å rygge ut porten. Aggregat${atU?' (plassert ved hver enhet)':''}: ${s.central&&!atU?`felles anlegg ${s.nG-1}+1 × 4 MVA (3,2 MW), synkronisert på høyspenning`:`${s.nG} × ${f1(s.gMVA)} MVA (${f1(s.gMW)} MW), ett per enhet, uten reserve`}, som ${s.gName}, ${mm(s.gLen)} × ${mm(s.gW)} × ${mm(s.gH)} per stk.${genType==='compact'?` Kapslingen er mitt anslag med ca. 1 m til luftinntak og lyddemper i lengderetningen og 0,35 m på hver side. ${s.central?'Mot 45 fots container (13,7 × 2,4 m) er fotavtrykket per aggregat ca. 30 % mindre, og raden blir ca. 30 % kortere.':'Mot 40 fots container (12,2 × 2,4 m) er fotavtrykket per aggregat ca. 23 % mindre, og raden blir ca. 30 % kortere.'}`:''} beregnet ut fra ca. ${f1(s.load)} MW last. Pipe per aggregat ${f1(stackH)} m. ${nTk?`Lagertank: ca. ${fmt0(fuelL/1000)} m³ for ${fuelH} timer ved full last (${nTk} × 50 m³ i oppsamlingskar), i tillegg til aggregatenes bunntank.`:'Ingen lagertank, bare bunntank i aggregatene (noen timers drift).'} Avstand til støtteanlegget ${supDist} m${supDist<8?' med brannvegg':''}, til nabobygg ${nbDist} m${nbDist<8?' (krever brannskille)':''}. Atkomstvei ${f1(roadW)} m med snuplass Ø25 m. Støy uten skjerming: 45 dB ved ca. ${fmt0(r45)} m og 55 dB ved ca. ${fmt0(r55)} m. Antatt: last = IT × 1,22, cos φ 0,92, diesel 0,264 L/kWh, 75 dBA på 7 m per 2,75 MVA-aggregat og 78 dBA per 4 MVA-aggregat, fri lydutbredelse. Pipehøyden må fastsettes ved spredningsberegning (forurensningsforskriften § 27-8).`;
+  if(L.id==='leviathan')buildTerrain(L);
+}
+
+/* ---------- layer data ---------- */
+const DCD='https://www.datacenterdynamics.com/en/news/';
+const RDG='Johnson Controls × Accelsius: 1 Gigawatt AI Factory Blueprint, Reference Design Guide 103 (PDF du lastet opp)';
+const LAYERS=[
+ {id:'leviathan',row:0,name:'Armada Leviathan',tag:'delvis kjent',mw:'1,77 MW IT',dims:'fotavtrykk 36,3 × 13,6 m',build:buildLeviathan,
+  known:'1,77 MW IT: 8 compute-racker à 200 kW (GB300 NVL72, 576 GPU-er) og 4 nettverksracker à 42,5 kW. Kjøling 2,2 MW i lukket væskekrets direkte til chip, 80/20 væske/luft, N+1 luftkjølte kjølere og ikke vann på tomta. Grensesnitt mot kunden er 480 V / 60 Hz. Armada leverer UPS-basert elanlegg, mekanisk anlegg og kjølere. Fotavtrykk 36,3 × 13,6 m. Fossefall har bestilt fem. Armadas egne illustrasjoner viser én enhet som 2 IT- og 2 kraftcontainere (45 fot) side om side på en hevet stålplattform med trapper og rekkverk, 2 kjølecontainere (20 fot) på tvers ved enden og tørrkjølere bak. Det stemmer med fotavtrykket 36,3 × 13,6 m (4 × 2,44 m pluss gangbaner).',
+  assumed:'Rekkefølgen på containerne (kraft ytterst, IT i midten), plattformhøyden (1 m), antall og størrelse på tørrkjølerne (4 stk, 3+1, ut fra illustrasjonen), og alt kunden leverer selv: trafo og eventuelt aggregat. Trafo- og aggregatstørrelse er mine anslag, ikke Armadas tall.',
+  src:[['Armada: Leviathan tekniske spesifikasjoner','https://www.armada.ai/product/leviathan'],['Lödige OLYMPUS tunglastheis (stablet konsept)','https://www.lodige.com/en-us/products/lift-solutions/heavy-goods-lifts-olympus/'],['MEVA trappetårn 2,57 × 1,40 m (stablet konsept)','https://meva.net/en-gb/wp-content/uploads/sites/2/2021/12/MTT-Technical-Instructions-Manual-GB.pdf'],['DCD: Fossefall velger Armada',DCD+'data-center-start-up-fossefall-taps-armada-for-ai-data-center-deployments/'],['SiliconANGLE: Leviathan i to 45-fots og én 20-fots container','https://siliconangle.com/2025/07/24/portable-data-center-startup-armada-gets-131m-power-computing-operations-remote-locations/']]},
+ {id:'orion',row:0,name:'Armada Orion',tag:'antatt',mw:'10 MW',dims:'seks moduler, 40 racker',build:buildOrion,
+  known:'10 MW per enhet. Prefabrikkert kjerne på seks moduler med inntil 2 880 GPU-er i 40 racker. Står inne i eksisterende bygg, ikke i container.',
+  assumed:'Modulmål (14 × 4,5 × 4,2 m), fordelingen mellom IT, kraft og kjøling, og hallen rundt (52 × 30 × 9 m). Innredningen: 10 racker per IT-modul (40 fordelt på fire) med lukket varmgang.',
+  src:[['DCD: Armada lanserer Orion',DCD+'armada-launches-10mw-modular-data-center-orion/']]},
+ {id:'crusoe',row:0,name:'Crusoe Spark Liquid',tag:'delvis kjent',mw:'3,5 MW IT',dims:'≈ 18,3 × 15,2 m',build:buildCrusoe,
+  known:'Opptil 3,5 MW IT per enhet. Tre containerstore moduler satt sammen, med grunnflate på ca. 60 × 50 fot. Lukket væskekjøling. For GB300- og Vera Rubin NVL72-racker.',
+  assumed:'Høyde (3,2 m) og hele innredningen: to IT-moduler med 14 NVL72-racker hver, anslått ut fra 3,5 MW, og en tredje modul med kraft og kjøling.',
+  src:[['DCD: Crusoe Spark Liquid','https://datacenterdynamics.com/en/news/crusoe-plans-spark-liquid-modular-data-center-to-support-latest-nvidia-gpus']]},
+ {id:'kaytus',row:0,name:'KAYTUS 3 MW-enhet',tag:'antatt mål',mw:'3 MW basisenhet',dims:'IT, Power og Cooling Cube',build:buildKaytus,
+  known:'IT Cube er stablet i to etasjer, med racker nede og kraft- og datakabling oppe. Den har 18 væskekjølte racker, 12 nettverksracker, 5 lagringsracker og 5 styringsracker. Power Cube har PTU-er på 2 500 kVA i 2+1 og egne dieselaggregater. Cooling Cube har lukkede kjøletårn på øvre plattform, 4 200 kW væskekjøling og 3 300 kW kaldtvann.',
+  assumed:'Containerstørrelse (40 fot high cube), antall containere per kube, fordelingen av rackene på fire containere og plasseringen av kubene. Bruk Eksplodert for å løfte kablingsetasjen og se rackene.',
+  src:[['Businesswire: KAYTUS ISC 2026','https://secure.businesswire.com/news/home/20260625513747/en/ISC2026-KAYTUS-Launches-Gigawatt-Scale-Prefabricated-AI-Factory-Data-Center']]},
+ {id:'gadu',row:0,name:'Gigabyte GADU',tag:'antatt mål',mw:'1,12 MW IT',dims:'1 IT-container, 1 skid, 2 chillere',build:buildGadu,
+  known:'Konfigurasjonen for Vera Rubin NVL72 har én IT-container, én kraftskid, to chillere og 9 racker à 48U (4 + 5), to CDU-er i rad (N+1) og seks in-row-kjølere (N+1), til sammen 1,12 MW IT.',
+  assumed:'IT-containeren er gjort 12,2 × 3,6 m, altså bredere enn ISO, for å få plass til to rader. Innholdet i kraftskiden, mål på skid og chillere, og plasseringen.',
+  src:[['Gigabyte: GADU','https://www.gigabyte.com/solutions/gadu']]},
+ {id:'onecore',row:1,name:'Vertiv OneCore',tag:'antatt',mw:'10–250+ MW',dims:'vist som 10 MW-blokk',build:buildOneCore,
+  known:'Hybrid prefabrikkert løsning for 10 til 250 MW og mer. Prefabrikkerte kraft- og kjølemoduler og skids settes inn i et stålskall som Vertiv leverer.',
+  assumed:'Hele blokken: hall på 48 × 24 × 7,5 m, fire rackrekker med lukkede varmganger, fire kraftmoduler og seks tørrkjølere.',
+  src:[['Vertiv: OneCore','https://www.vertiv.com/en-emea/products-catalog/facilities-enclosures-and-racks/integrated-solutions/vertiv-onecore-prefabricated-hybrid-built-data-center/']]},
+ {id:'infra',row:1,name:'InfraPartners',tag:'antatt',mw:'30 MW (Glomfjord)',dims:'ingen mål publisert',build:buildInfra,
+  known:'Prefabrikkerte moduler produsert utenfor byggeplassen. Bygger ut med 30 MW ved siden av Nscales eksisterende anlegg på 30 MW i Glomfjord, med væskekjøling.',
+  assumed:'Alt det fysiske: et toetasjes bygg av moduler på 16 × 4 × 4 m, med IT-moduler à 24 racker nede, kraft og kjøling oppe, tørrkjølere på taket og tre kraftmoduler. Bruk Eksplodert for å løfte etasjene fra hverandre.',
+  src:[['DCD: Nscale utvider i Glomfjord',DCD+'nscale-to-expand-glomfjord-data-center-in-norway-with-30mw-building']]},
+ {id:'pod',row:1,name:'Schneider EcoStruxure Pod',tag:'antatt mål',mw:'≤ 1 MW per pod',dims:'≈ 7,2 × 3,6 × 3,45 m',build:buildPod,
+  known:'Prefabrikkert pod som samler væskekjøling, strømskinne for høy effekt og racker for høy tetthet. Pods opp til 1 MW og mer.',
+  assumed:'Geometrien er rekonstruert fra produsentens 3D-visning. Mål og 2 × 12 racker er antatt.',
+  src:[['Interfax: Schneider lanserer prefabrikkert Pod','https://en.interfax.com.ua/news/press-release/1082745-amp.html']]},
+ {id:'eaton',row:1,name:'Eaton NordicEPOD',tag:'publiserte mål',mw:'1,7–3,1 MW',dims:'17,3 × 3,7 × 3,9 m',build:buildEaton,
+  known:'Typisk kraftmodul er 17,3 × 3,7 × 3,9 m. Den veier 47 tonn under transport og 50 tonn ferdig montert. Den har 2,5 MVA tørrtransformator, 24 kV vakuum-RMU, brannklasse EI60 og slukking med Novec 1230. Modulen leverer kraft og ikke IT.',
+  assumed:'Innvendig romdeling, det vil si transformatorrom, RMU, LV-tavle, UPS og batterier, samt plassering av luftrister og kjøleaggregat på taket.',
+  src:[['Eaton, Datacenter Forum Oslo 2025 (lysbilder)','https://www.datacenter-forum.com/eaton/the-power-of-a-module-how-power-modules-are-reshaping-data-center-infrastructure/download'],['Eaton: NordicEPOD','https://www.eaton.com/dk/da-dk/catalog/low-voltage-power-distribution-controls-systems/nordic-epod.html']]},
+ {id:'jcicampus',row:2,name:'JCI 1 GW-campus',tag:'antatt mål',mw:'4 × 220 + 105 MW',dims:'skjematisk, ca. 290 × 320 m',build:buildJciCampus,
+  known:'Fire compute-klynger à 220 MW og en sentral kjerne for nettverk på 105 MW. Hver klynge har to datahaller à 110 MW, med mekaniske gallerier på begge sider av hver hall, AUX-rom og CUB. 90 % væskekjølt og 10 % luftkjølt. Klyngene kan kjøres som enfase, hybrid eller tofase.',
+  assumed:'Alle mål og høyder. Tegningen i PDF-en er en isometri uten mål. Bygningene er vist som volumer uten innhold. Se datahall-laget for innredning.',src:[[RDG,'']]},
+ {id:'jcihall',row:2,name:'JCI datahall (utsnitt)',tag:'antatt mål',mw:'Trinn 1 / 2–3',dims:'utsnitt 48 × 34 m',build:buildJciHall,
+  known:'Per 220 MW-klynge: 46 CRAH-er, 42–0 enfase-CDU-er og 0–528 tofase-CDU-er etter miks, og 131 luftkjølte kjølere. Trinn 1 har enfase og tofase på samme 26 °C-krets. Trinn 2 er helt tofase på 32 °C, trinn 3 på 38 °C med høytemperatur-kjølere. NeuCool MR375 har 375 kW, 1–4 racker per CDU og kjølemediet R-515B, så det er ikke vann i IT-kretsen. FCW: opptil 800 kW og 54 tommer dyp.',
+  assumed:'Hallutsnittet (48 × 34 m), radlengder, to racker per tofase-CDU, CDU-mål, plassering av FCW-ene og rørføringen.',src:[[RDG,'']]},
+ {id:'jcichill',row:2,name:'JCI kjøleranlegg (1 klynge)',tag:'antatt mål',mw:'131 × ≤ 3,5 MW',dims:'ca. 160 × 68 m',build:buildJciChillers,
+  known:'131 luftkjølte YORK-kjølere per 220 MW-klynge, inkludert redundans. Magnetlagret, oljefri sentrifugalkompressor, opptil 3,5 MW hver, returvann opptil 50 °C og utetemperatur opptil 60 °C. Samme kjølere brukes i alle trinn, men trinn 3 krever høytemperatur-varianten fra start.',
+  assumed:'Kjølermål (12,2 × 2,3 × 2,6 m), oppstilling i rutenett og samlerør.',src:[[RDG,'']]},
+ {id:'dcbbs',row:1,name:'Supermicro DCBBS',tag:'delvis kjent',mw:'1 152 GPU per enhet',dims:'16 NVL72-racker',build:buildDcbbs,
+  known:'Skalerbar enhet på 1 152 GPU-er for Vera Rubin NVL72, som kan multipliseres opp mot gigawatt. Ikke en container, men byggeklosser for racker og anlegg. 1 152 / 72 gir 16 racker.',
+  assumed:'Rackmål ca. 0,6 × 1,07 × 2,24 m, fire CDU-er i rad og radoppsettet.',
+  src:[['Engineering.com: DCBBS Blueprints','https://www.engineering.com/?p=148564']]},
+ {id:'ref',row:3,name:'Referanse: Setesdal datasenter',tag:'importert GLB',mw:'referanse',dims:'tomt ca. 177 × 82 m',build:buildRef,
+  known:'Din egen referansemodell (setesdal_datasenter_eksempel.glb, eksportert fra SketchUp via SimLab). Tomteplan, satellittbilde, bygningsvolumer, kjølere, trafoer, gjerde og en skalafigur.',
+  assumed:'Ingenting er lagt til. Materialer er forenklet til matt grått der modellen manglet materiale.',src:[['setesdal_datasenter_eksempel.glb (lastet opp av deg)','']]}
+];
+
+/* ---------- build / layout ---------- */
+function dispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
+function buildLayer(L){
+  if(L.g){world.remove(L.g);dispose(L.g);}
+  for(let i=anchors.length-1;i>=0;i--) if(anchors[i].layer===L){anchors[i].el.remove();anchors.splice(i,1);}
+  if(selL===L)deselect();
+  if(L.id==='leviathan'&&typeof TGT!=='undefined'&&TGT.on){L.opts.units=unitsFor(L.opts);const su=document.getElementById('sUnits');if(su){su.value=L.opts.units;}}
+  L.skins=[]; L.cut=[]; L.doors=[]; L.lifts=[]; L.demo=null; L.extraInfo=null; L.chYard=null; L.dimGroups=[]; L.movs=[]; L.feeds=[]; L.racks=[]; L.svc=null; L.coolN=0; L.sum=null; L.roadSum=null; L.fenceSum=null; L.mids=null; L.blocks=null; L.genUnits=null; L.light=false; cur=L; L.opts=L.opts||{};
+  L.g=L.build(L.opts); world.add(L.g); applyMovs(L.g,L.movs,L); applyCopies(L,false);
+  const nc=(L.opts.copies||[]).length;if(nc&&L.extraInfo)L.extraInfo+=` ${nc} ${nc>1?'kopier':'kopi'} er lagt til med Kopier og Lim inn${(L.opts.copies||[]).some(c=>c.unit)?`, blant dem ${(L.opts.copies||[]).filter(c=>c.unit).length} hele enheter som er med i trafo, aggregat og MW`:''}.`;
+  L.sum=L.sum||null;const nm=Object.keys(L.opts.moves||{}).length;if(nm&&L.extraInfo)L.extraInfo+=` ${nm} ${nm>1?'elementer er':'element er'} flyttet eller rotert for hånd. Mållinjer og rør tegnes fra utgangsposisjonen og følger ikke med.`;
+  L.box0=new THREE.Box3().setFromObject(L.g);addSupport(L);
+  const c=L.box0.getCenter(new V3()); label(L.g,L.name,c.x,L.box0.max.y+1.6,c.z,'name');
+  L.g.visible=L.on; applyGlass(); applyCut();
+}
+function layoutRow(){
+  ghosts.clear();for(const l of LAYERS) l.g.visible=l.on;
+  const gap=14; let zBack=-18;
+  for(const row of[0,1,2,3]){const items=LAYERS.filter(l=>l.row===row&&l.on);let x=0,dep=0;
+    for(const l of items){l.g.position.x=x-l.box.min.x;x+=l.box.max.x-l.box.min.x+gap;dep=Math.max(dep,l.box.max.z-l.box.min.z);
+      if(row===0)l.g.position.z=-l.box.min.z;else l.g.position.z=zBack-l.box.max.z;}
+    if(row>0&&items.length)zBack-=dep+24;
+    const w=x-gap; for(const l of items) l.g.position.x-=w/2;}
+}
+let showSat=false, showPlan=true, lastEx=0, sel=null, selL=null, editOn=false, editPart=false;
+let showDims=false, showCh=true, showGlass=true, showLabels=false, cutOn=true, mode='stack', idx=0, showGhost=false, locked=false;
+const ghosts=new THREE.Group(); scene.add(ghosts);
+const tourList=()=>LAYERS.filter(l=>l.on);
+function layout(){if(mode==='row')layoutRow();else layoutStack();}
+function layoutStack(){for(const c of ghosts.children)c.geometry.dispose();ghosts.clear();
+  for(const l of LAYERS){const c=l.box.getCenter(new V3());l.g.position.set(-c.x,0,-c.z);l.g.visible=l.on;
+    if(showGhost&&!l.on){const h=new THREE.Box3Helper(l.box.clone().translate(l.g.position),0x7f8a86);h.material.transparent=true;h.material.opacity=0.45;ghosts.add(h);}}
+  if(focused)idx=LAYERS.indexOf(focused);$('tCount').textContent=`${idx+1} / ${LAYERS.length}`;}
+function step(d){idx=(idx+d+LAYERS.length)%LAYERS.length;for(const l of LAYERS)l.on=l===LAYERS[idx];focus(LAYERS[idx]);}
+function setMode(m){mode=m;$('mStack').setAttribute('aria-pressed',m==='stack');$('mRow').setAttribute('aria-pressed',m==='row');$('tour').hidden=m!=='stack';layout();resize();focus(focused&&focused.on?focused:null);}
+function applyCut(){for(const l of LAYERS) if(l.cut) for(const m of l.cut) m.visible=!cutOn||lastEx>0.02;}
+function visChain(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}
+function applyGlass(){for(const l of LAYERS) if(l.skins) for(const s of l.skins) s.visible=showGlass;}
+
+/* ---------- camera fly ---------- */
+let fly=null;
+function fitTo(box3){
+  const c=box3.getCenter(new V3()), r=Math.max(4,box3.getSize(new V3()).length()/2);
+  let dir=camera.position.clone().sub(controls.target).normalize(); if(dir.y<0.3){dir.y=0.45;dir.normalize();}
+  const h=wrap.clientHeight||1,t=Math.tan(camera.fov*Math.PI/360),vf=2*Math.atan(t*free.h/h),hf=2*Math.atan(t*free.w/h),dist=r/Math.sin(Math.min(vf,hf)/2)*0.95;
+  const toP=c.clone().add(dir.multiplyScalar(dist));
+  if(reduce){camera.position.copy(toP);controls.target.copy(c);fly=null;}else fly={t:0,fP:camera.position.clone(),fT:controls.target.clone(),tP:toP,tT:c};
+}
+function focus(L){if(sel&&L!==selL)deselect();
+  if(mode==='stack'){if(!L)L=tourList()[0]||null;else if(!L.on)L.on=true;focused=L;layout();
+    if(L&&!locked)fitTo(L.box0.clone().translate(L.g.position));renderInfo();syncList();return;}
+  focused=L;
+  if(L){if(!L.on){L.on=true;L.g.visible=true;syncList();layout();}fitTo(L.box0.clone().translate(L.g.position));}
+  else{const b=new THREE.Box3();for(const l of LAYERS) if(l.on) b.union(l.box.clone().translate(l.g.position));if(!b.isEmpty())fitTo(b);}
+  renderInfo(); syncList();
+}
+
+/* ---------- UI ---------- */
+function syncList(){
+  for(const l of LAYERS){l.li.classList.toggle('cur',focused===l);l.cb.checked=l.on;}
+  const nOn=LAYERS.filter(l=>l.on).length;$('laySum').textContent=`${focused?focused.name:'Oversikt'} · ${nOn} av ${LAYERS.length} vist`;
+}
+for(const l of LAYERS){
+  const li=document.createElement('li'), cb=document.createElement('input'), b=document.createElement('button'), t=document.createElement('span');
+  cb.type='checkbox'; cb.checked=l.on=true; cb.setAttribute('aria-label','Vis '+l.name);
+  b.textContent=l.name; t.className='tag'; t.textContent=l.mw;
+  cb.addEventListener('change',()=>{l.on=cb.checked;l.g.visible=l.on;layout();if(focused===l&&!l.on)focus(null);});
+  b.addEventListener('click',()=>{if(mode==='stack'){for(const x of LAYERS)x.on=x===l;}focus(l);});
+  li.append(cb,b,t); (l.row===0?$('layA'):l.row===1?$('layB'):l.row===2?$('layC'):$('layD')).appendChild(li); l.li=li; l.cb=cb;
+}
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
+function renderInfo(){if(typeof renderFlow==='function'&&focused&&focused.id==='leviathan')try{renderFlow();}catch(_){}
+
+  const L=focused, body=$('iBody'), src=$('iSrc'); body.innerHTML=''; src.innerHTML='';
+  $('podCtl').style.display=L&&L.id==='pod'?'block':'none';$('refCtl').style.display=L&&L.id==='ref'?'block':'none'; $('levCtl').style.display=L&&L.id==='leviathan'?'block':'none';$('jciCtl').style.display=L&&L.id==='jcihall'?'block':'none';
+  if(!L){$('iSum').innerHTML='';$('iName').textContent='Oversikt';$('iMeta').textContent='Alle modeller står i riktig innbyrdes skala. Hver figur er 1,8 m høy.';
+    body.append(el('p','Farge viser funksjon, ikke merkevare. Under hvert lag ser du hva som er publisert og hva modellen antar.'));return;}
+  $('iName').textContent=L.name; $('iMeta').textContent=`${L.mw} · ${L.dims} · ${L.tag}`;
+  const sm=$('iSum');sm.innerHTML='';if(L.sum)for(const [k,v] of L.sum){sm.append(el('dt',k),el('dd',v));}
+  body.append(el('h4','Publisert'),el('p',L.known),el('h4','Antatt i modellen'),el('p',L.assumed));if(L.extraInfo)body.append(el('h4',L.id==='ref'?'Om importen':L.opts&&L.opts.levels>1?'Stablet oppbygning (konsept)':'Oppstilling og tørrkjølere (konsept)'),el('p',L.extraInfo));if(L.supInfo)body.append(el('h4','Støtteanlegg og logistikk (mitt anslag)'),el('p',L.supInfo));
+  src.append(el('h4','Kilder'));
+  for(const [t,u] of L.src){if(!u){src.appendChild(el('p',t));continue;}const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=t;src.appendChild(a);}
+}
+function toggle(id,fn){const b=$(id);b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on);});}
+const S={door:0,rack:1,exp:0}, T={door:1,rack:1,exp:0}, DUR={door:1.1,rack:1.8,exp:1.2};
+toggle('bDoor',on=>T.door=on?1:0); toggle('bRack',on=>T.rack=on?1:0); toggle('bExp',on=>T.exp=on?1:0);
+toggle('bCut',on=>{cutOn=on;applyCut();});
+toggle('bGlass',on=>{showGlass=on;applyGlass();}); toggle('bLab',on=>{showLabels=on;});
+toggle('bGrid',on=>grid.visible=on);
+toggle('bShow',on=>{for(const l of LAYERS){l.on=true;l.g.visible=true;}syncList();layout();focus(null);$('bShow').setAttribute('aria-pressed','false');});
+for(const [id,st] of[['jS1',1],['jS2',2]])$(id).addEventListener('click',()=>{const L=LAYERS.find(l=>l.id==='jcihall');L.opts.stage=st;$('jS1').setAttribute('aria-pressed',st===1);$('jS2').setAttribute('aria-pressed',st===2);buildLayer(L);layout();focus(L);});
+const LEV=()=>LAYERS.find(l=>l.id==='leviathan');
+for(const [id,key,out,unit] of[['sUnits','units','oUnits',''],['sPerRow','perRow','oPerRow',''],['sBGap','blockGap','oBGap',' m'],['sLev','levels','oLev',''],['sGap','gap','oGap',' m'],['sChD','chD','oChD',' m'],['sChG','chG','oChG',''],['sChR','chR','oChR',''],['sCoolGap','coolGap','oCoolGap',' m'],['sRowGap','rowGap','oRowGap',' m'],['sStacks','stacks','oStacks',''],['sStackGap','stackGap','oStackGap',' m'],['sSlabM','slabM','oSlabM',' m'],['sCGap','cGap','oCGap',' m'],['sNIT','nIT','oNIT',''],['sNPW','nPW','oNPW',''],['sNCO','nCO','oNCO',''],['sNDC','nDC','oNDC',''],['sPlatH','platH','oPlatH',' m'],['sSlabT','slabT','oSlabT',' m'],['sYSlabM','ySlabM','oYSlabM',' m'],['sYSlabT','ySlabT','oYSlabT',' m']]){const e=$(id);
+  e.addEventListener('input',()=>{$(out).textContent=String(e.value).replace('.',',')+unit+(id==='sUnits'?` · ${f1(1.77*(LEV().opts.nIT??2)/2*e.value*((LEV().opts.mirrorRow||roadPos==='mid')?2:1))} MW`:'');});
+  e.addEventListener('change',()=>{const L=LEV();L.opts[key]=+e.value;buildLayer(L);layout();focus(L);});}
+$('bTurn').addEventListener('click',()=>{const L=focused&&focused.turn?focused:LAYERS.find(l=>l.on&&l.turn);if(L){L.turn.t=0;if(focused!==L)focus(L);}});
+toggle('bFence',on=>{showFence=on;for(const l of LAYERS)if(l.fence)l.fence.visible=on;});
+toggle('bDim',on=>{showDims=on;for(const l of LAYERS)for(const g of(l.dimGroups||[]))g.visible=on;});
+for(const [id,m] of[['cEnd','end'],['cPar','par']])$(id).addEventListener('click',()=>{const L=LEV();L.opts.coolPos=m;$('cEnd').setAttribute('aria-pressed',m==='end');$('cPar').setAttribute('aria-pressed',m==='par');buildLayer(L);layout();focus(L);});
+toggle('bCh',on=>{showCh=on;const L=LEV();for(const g of[].concat(L.chYard||[]))g.visible=on;});
+for(const [id,m] of[['mNone','none'],['mX','x'],['mZ','z']])$(id).addEventListener('click',()=>{const L=LEV();L.opts.mirrorAlt=m;for(const [i2,m2] of[['mNone','none'],['mX','x'],['mZ','z']])$(i2).setAttribute('aria-pressed',m===m2);buildLayer(L);layout();focus(L);});
+toggle('bMRow',on=>{const L=LEV();L.opts.mirrorRow=on;buildLayer(L);layout();focus(L);});
+const PRE={pArm:{nIT:2,nPW:2,nCO:2,nDC:4,cGap:0},pSimple:{nIT:1,nPW:1,nCO:1,nDC:2,cGap:1.2}},PS={nIT:'sNIT',nPW:'sNPW',nCO:'sNCO',nDC:'sNDC',cGap:'sCGap'};
+for(const id of Object.keys(PRE))$(id).addEventListener('click',()=>{const L=LEV();Object.assign(L.opts,PRE[id]);for(const [k,sid] of Object.entries(PS)){$(sid).value=PRE[id][k];$(sid).dispatchEvent(new Event('input'));}
+  for(const i2 of Object.keys(PRE))$(i2).setAttribute('aria-pressed',i2===id);buildLayer(L);layout();focus(L);});
+for(const [id,m] of[['fPier','pier'],['fSlab','slab'],['fPads','pads']])$(id).addEventListener('click',()=>{const L=LEV();L.opts.found=m;for(const [i2,m2] of[['fPier','pier'],['fSlab','slab'],['fPads','pads']])$(i2).setAttribute('aria-pressed',m===m2);buildLayer(L);layout();focus(L);});
+for(const [id,m] of[['oFunc','func'],['oUnit','unit']])$(id).addEventListener('click',()=>{const L=LEV();L.opts.stackOrg=m;$('oFunc').setAttribute('aria-pressed',m==='func');$('oUnit').setAttribute('aria-pressed',m==='unit');buildLayer(L);layout();focus(L);});
+toggle('bSat',on=>{showSat=on;const L=LAYERS.find(l=>l.id==='ref');L.g.traverse(o=>{if(o.userData.base==='sat')o.visible=on;});});
+toggle('bPlan',on=>{showPlan=on;const L=LAYERS.find(l=>l.id==='ref');L.g.traverse(o=>{if(o.userData.base==='plan')o.visible=on;});});
+toggle('bRoof',on=>{const L=LEV();L.opts.chRoof=on;buildLayer(L);layout();focus(L);});
+$('bDemo').addEventListener('click',()=>{const L=LEV();if(!L.demo){$('sLev').value=2;$('oLev').textContent='2';if((L.opts.units||1)<2){L.opts.units=5;$('sUnits').value=5;$('oUnits').textContent='5';}L.opts.levels=2;buildLayer(L);layout();focus(L);}
+  if(L.demo){L.demo.t=0;}});
+for(const [id,m] of[['gaRow','row'],['gaUnit','unit']])$(id).addEventListener('click',()=>{genAt=m;$('gaRow').setAttribute('aria-pressed',m==='row');$('gaUnit').setAttribute('aria-pressed',m==='unit');$('genUnitCtl').hidden=m!=='unit';
+  if(m==='unit'){genMode='unit';$('gU').setAttribute('aria-pressed',true);$('gC').setAttribute('aria-pressed',false);}const L=LEV();buildLayer(L);layout();focus(L);});
+for(const [id,out,unit,fn] of[['sGD','oGD',' m',v=>genDist=v],['sGA','oGA',' m',v=>genAlong=v],['sGR','oGR','°',v=>genRot=v]]){const e=$(id);
+  e.addEventListener('input',()=>{$(out).textContent=String(e.value).replace('.',',')+unit;});e.addEventListener('change',()=>{fn(+e.value);const L=LEV();buildLayer(L);layout();renderInfo();});}
+for(const [id,m] of[['rpFront','front'],['rpMid','mid']])$(id).addEventListener('click',()=>{roadPos=m;$('rpFront').setAttribute('aria-pressed',m==='front');$('rpMid').setAttribute('aria-pressed',m==='mid');const L=LEV();buildLayer(L);layout();focus(L);});
+for(const [id,v] of[['bTight',true],['bOuter',false]])$(id).addEventListener('click',()=>{roadTight=v;$('bTight').setAttribute('aria-pressed',v);$('bOuter').setAttribute('aria-pressed',!v);applySup();});
+for(const [id,m] of[['reLoop','loop'],['reCircle','circle'],['reHammer','hammer']])$(id).addEventListener('click',()=>{roadEnd=m;for(const [i2,m2] of[['reLoop','loop'],['reCircle','circle'],['reHammer','hammer']])$(i2).setAttribute('aria-pressed',m===m2);applySup();});
+for(const [id,m] of[['tCompact','compact'],['tCont','cont']])$(id).addEventListener('click',()=>{genType=m;$('tCompact').setAttribute('aria-pressed',m==='compact');$('tCont').setAttribute('aria-pressed',m==='cont');applySup();});
+for(const [id,m] of[['gU','unit'],['gC','central']])$(id).addEventListener('click',()=>{genMode=m;$('gU').setAttribute('aria-pressed',m==='unit');$('gC').setAttribute('aria-pressed',m==='central');applySup();});
+for(const [id,out,unit,fn] of[['sTrD','oTrD',' m',v=>trafoDist=v],['sTrG','oTrG','',v=>trafoGroup=v],['sFuel','oFuel',' t',v=>fuelH=v],['sNb','oNb',' m',v=>nbDist=v],['sRoad','oRoad',' m',v=>roadW=v]]){const e=$(id);
+  e.addEventListener('input',()=>{$(out).textContent=String(e.value).replace('.',',')+unit;});e.addEventListener('change',()=>{fn(+e.value);applySup();});}
+const sD=$('sDist'),sS=$('sStack');
+function supNote(){$('oDist').textContent=sD.value+' m';$('oStack').textContent=String(sS.value).replace('.',',')+' m';
+  $('distNote').textContent=+sD.value<8?'Under 8 m: brannvegg REI 120 kreves (TEK17 § 11-6), vises i modellen.':'8 m eller mer: ingen brannvegg nødvendig etter preakseptert ytelse.';}
+function applySup(){supDist=+sD.value;stackH=+sS.value;for(const l of LAYERS)if(SUP[l.id]){if(genAt==='unit'&&l.id==='leviathan')buildLayer(l);else addSupport(l);}layout();renderInfo();}
+for(const e of[sD,sS]){e.addEventListener('input',supNote);e.addEventListener('change',applySup);}
+toggle('bSup',on=>{showSup=on;for(const l of LAYERS)if(l.sup)l.sup.visible=on;});
+toggle('bZone',on=>{showZones=on;for(const l of LAYERS)if(l.zones)l.zones.visible=on;});
+$('bAll').addEventListener('click',()=>{if(mode==='stack'){const b=new THREE.Box3();for(const l of tourList())b.union(l.box.clone().translate(l.g.position));if(!b.isEmpty())fitTo(b);}else focus(null);});
+$('mStack').addEventListener('click',()=>setMode('stack'));$('mRow').addEventListener('click',()=>setMode('row'));
+$('tPrev').addEventListener('click',()=>step(-1));$('tNext').addEventListener('click',()=>step(1));
+
+/* ---------- edit tools: select (click, shift-click, box), move, rotate, mirror, group, copy/paste ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),gplane=new THREE.Plane(new V3(0,1,0),0);
+const selBox=new THREE.Box3(),selHelp=new THREE.Box3Helper(selBox,0x00a86b);selHelp.visible=false;scene.add(selHelp);
+const PX=new THREE.Object3D();scene.add(PX);let SEL=[],GROUPS=[],CLIP=[],tool=null,snapW=null,pxStart=new THREE.Matrix4();
+const tc=new TransformControls(camera,renderer.domElement);tc.setSize(1.1);tc.showY=false;tc.setTranslationSnap(0.1);tc.setRotationSnap(Math.PI/12);scene.add(tc);
+tc.addEventListener('dragging-changed',e=>{controls.enabled=!e.value;if(e.value){snap();pxStart.copy(PX.matrixWorld);}else commitAll();});
+tc.addEventListener('objectChange',()=>{if(!snapW)return;PX.updateMatrixWorld(true);applyDelta(new THREE.Matrix4().multiplyMatrices(PX.matrixWorld,pxStart.clone().invert()));});
+function tcMode(m){tc.setMode(m);tc.showX=tc.showZ=m==='translate';tc.showY=m==='rotate';}
+let drag=null,down=null,commitT=null,marq=null;
+function setRay(e){const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);}
+const allMovs=()=>{const out=[];for(const l of LAYERS){if(!l.on)continue;for(const m of[...(l.movs||[]),...(l.smovs||[])])if(m.pv&&visChain(m.pv)&&!!m.part===editPart)out.push({m,L:l});}return out;};
+function pick(e){setRay(e);const pv=[];for(const l of LAYERS){if(!l.on)continue;for(const m of[...(l.movs||[]),...(l.smovs||[])])if(m.pv&&visChain(m.pv))pv.push(m.pv);}
+  for(const h of ray.intersectObjects(pv,true)){if(!visChain(h.object))continue;let o=h.object;while(o&&!(o.userData.mov&&!!o.userData.mov.part===editPart))o=o.parent;if(o)return {m:o.userData.mov,L:o.userData.movL};}return null;}
+const desc=it=>({lid:it.L.id,key:it.m.key,uid:it.m.uid});
+const same=(a,b)=>a.lid===b.lid&&a.key===b.key&&a.uid===b.uid;
+function resolve(d){const L=LAYERS.find(l=>l.id===d.lid);if(!L)return null;const pool=[...(L.movs||[]),...(L.smovs||[])];const m=pool.find(q=>q.key===d.key&&q.uid===d.uid)||pool.find(q=>q.key===d.key);return m&&m.pv?{m,L}:null;}
+function groupOf(it){const d=desc(it),g=GROUPS.find(gr=>gr.some(x=>same(x,d)));return g?g.map(resolve).filter(Boolean):[it];}
+function setSel(list){scene.updateMatrixWorld(true);SEL=list.filter(Boolean);sel=SEL[0]?SEL[0].m:null;selL=SEL[0]?SEL[0].L:null;
+  if(!SEL.length){selHelp.visible=false;$('selBar').hidden=true;tc.detach();return;}
+  const bb=new THREE.Box3();for(const it of SEL)bb.union(new THREE.Box3().setFromObject(it.m.pv));const c=bb.getCenter(new V3());c.y=0;PX.position.copy(c);PX.rotation.set(0,0,0);PX.scale.set(1,1,1);PX.updateMatrixWorld(true);
+  tc.attach(PX);$('selBar').hidden=false;updSel();}
+function deselect(){setSel([]);}
+function updSel(){if(!SEL.length)return;scene.updateMatrixWorld(true);selBox.makeEmpty();for(const it of SEL)selBox.union(new THREE.Box3().setFromObject(it.m.pv));selHelp.visible=true;
+  const inG=GROUPS.some(g=>SEL.every(it=>g.some(x=>same(x,desc(it))))&&g.length===SEL.length);
+  if(SEL.length>1){$('selName').textContent=`${SEL.length} elementer valgt${inG?' (gruppe)':''}`;return;}
+  const m=SEL[0].m,o=m.pv.position,dx=o.x-m.c0.x,dz=o.z-m.c0.z,r=Math.round(m.pv.rotation.y*180/Math.PI);
+  $('selName').textContent=`${m.name}: Δx ${f1(dx)} m, Δz ${f1(dz)} m, ${((r%360)+360)%360}°${m.pv.scale.x<0?', speilvendt ↔':''}${m.pv.scale.z<0?', speilvendt ↕':''}${inG?' (i gruppe)':''}`;}
+// world-space delta applied to every selected pivot, converted back to its own parent frame (handles mirrored parents)
+function snap(){scene.updateMatrixWorld(true);snapW=SEL.map(it=>it.m.pv.matrixWorld.clone());}
+function applyDelta(D){if(!snapW)return;const p=new V3(),q=new THREE.Quaternion(),sc=new V3(),e=new THREE.Euler();
+  SEL.forEach((it,i)=>{const pv=it.m.pv,W=new THREE.Matrix4().multiplyMatrices(D,snapW[i]),Lm=new THREE.Matrix4().multiplyMatrices(pv.parent.matrixWorld.clone().invert(),W);Lm.decompose(p,q,sc);
+    e.setFromQuaternion(q,'YXZ');pv.position.set(Math.round(p.x*100)/100,pv.position.y,Math.round(p.z*100)/100);pv.rotation.set(0,e.y,0);pv.scale.set(sc.x<0?-1:1,1,sc.z<0?-1:1);});
+  updSel();}
+const about=(c,M)=>new THREE.Matrix4().makeTranslation(c.x,0,c.z).multiply(M).multiply(new THREE.Matrix4().makeTranslation(-c.x,0,-c.z));
+function nudge(dx,dz,dr){if(!SEL.length)return;snap();applyDelta(new THREE.Matrix4().makeTranslation(dx,0,dz).multiply(about(PX.position,new THREE.Matrix4().makeRotationY(dr*Math.PI/180))));commitAll();}
+function mirror(ax){if(!SEL.length)return;snap();applyDelta(about(PX.position,new THREE.Matrix4().makeScale(ax==='x'?-1:1,1,ax==='z'?-1:1)));commitAll();}
+function store(it){const m=it.m,mv=it.L.opts.moves=it.L.opts.moves||{},v={dx:m.pv.position.x-m.c0.x,dz:m.pv.position.z-m.c0.z,r:m.pv.rotation.y,mx:m.pv.scale.x<0,mz:m.pv.scale.z<0};
+  if(Math.abs(v.dx)<1e-3&&Math.abs(v.dz)<1e-3&&Math.abs(v.r)<1e-4&&!v.mx&&!v.mz)delete mv[m.key];else mv[m.key]=v;}
+function commitAll(){snapW=null;if(!SEL.length)return;for(const it of SEL)store(it);updSel();const ds=SEL.map(desc),Ls=[...new Set(SEL.map(it=>it.L))],need=SEL.some(it=>!it.m.sup);
+  clearTimeout(commitT);commitT=setTimeout(()=>{for(const L of Ls){const its=SEL.filter(it=>it.L===L);if(its.some(it=>it.m.key.startsWith('c:')))rebuild(L);else if(its.some(it=>!it.m.sup))refit(L);}
+    setSel(ds.map(resolve));},need?350:0);}
+function keepCam(L,fn){const old=L.g.position.clone();fn();layout();const d=L.g.position.clone().sub(old);camera.position.add(d);controls.target.add(d);if(fly){fly.tP.add(d);fly.tT.add(d);}renderInfo();}
+function rebuild(L){keepCam(L,()=>buildLayer(L));}
+// support plant, fence and transformers follow the new extent of the units
+function refit(L){keepCam(L,()=>{for(const k of['sup','zones','terr'])if(L[k]){L.g.remove(L[k]);dispose(L[k]);L[k]=null;}L.box0=localBox(L.g);addSupport(L);});}
+function editKey(e){const st=e.shiftKey?5:0.5,k=e.key;
+  if(k==='ArrowLeft')nudge(-st,0,0);else if(k==='ArrowRight')nudge(st,0,0);else if(k==='ArrowUp')nudge(0,-st,0);else if(k==='ArrowDown')nudge(0,st,0);
+  else if(k==='q'||k==='Q')nudge(0,0,15);else if(k==='e'||k==='E')nudge(0,0,-15);else if(k==='Escape')deselect();
+  else if((e.ctrlKey||e.metaKey)&&(k==='c'||k==='C'))copySel();else if((e.ctrlKey||e.metaKey)&&(k==='v'||k==='V'))paste();else if((e.ctrlKey||e.metaKey)&&(k==='g'||k==='G'))groupSel();
+  else if(k==='Delete'||k==='Backspace')delCopies();else return false;e.preventDefault();return true;}
+const marqEl=document.createElement('div');marqEl.id='marq';document.body.appendChild(marqEl);
+wrap.addEventListener('pointerdown',e=>{if(!editOn||e.button!==0||tc.axis||tc.dragging)return;
+  if(tool==='box'){marq={x:e.clientX,y:e.clientY,add:e.shiftKey};controls.enabled=false;wrap.setPointerCapture(e.pointerId);Object.assign(marqEl.style,{display:'block',left:e.clientX+'px',top:e.clientY+'px',width:'0px',height:'0px'});e.stopPropagation();e.preventDefault();return;}
+  const h=pick(e);if(!h){down=[e.clientX,e.clientY,e.shiftKey];return;}
+  const items=groupOf(h),inSel=SEL.some(it=>it.m===h.m);
+  if(e.shiftKey){if(inSel)setSel(SEL.filter(it=>!items.some(x=>x.m===it.m)));else setSel([...SEL,...items]);}else if(!inSel)setSel(items);
+  if(!SEL.length)return;const p=new V3();if(!ray.ray.intersectPlane(gplane,p))return;snap();drag={s:p.clone(),moved:false};
+  controls.enabled=false;wrap.setPointerCapture(e.pointerId);e.stopPropagation();e.preventDefault();},{capture:true});
+wrap.addEventListener('pointermove',e=>{
+  if(marq){const x0=Math.min(marq.x,e.clientX),y0=Math.min(marq.y,e.clientY);Object.assign(marqEl.style,{left:x0+'px',top:y0+'px',width:Math.abs(e.clientX-marq.x)+'px',height:Math.abs(e.clientY-marq.y)+'px'});return;}
+  if(!drag)return;setRay(e);const p=new V3();if(!ray.ray.intersectPlane(gplane,p))return;const dx=Math.round((p.x-drag.s.x)*10)/10,dz=Math.round((p.z-drag.s.z)*10)/10;
+  if(Math.abs(dx)+Math.abs(dz)>0.05)drag.moved=true;applyDelta(new THREE.Matrix4().makeTranslation(dx,0,dz));});
+wrap.addEventListener('pointerup',e=>{
+  if(marq){const r=renderer.domElement.getBoundingClientRect(),x0=Math.min(marq.x,e.clientX),x1=Math.max(marq.x,e.clientX),y0=Math.min(marq.y,e.clientY),y1=Math.max(marq.y,e.clientY),got=[];
+    for(const it of allMovs()){const v=it.m.pv.getWorldPosition(new V3());v.project(camera);if(v.z>1)continue;const sx=(v.x*.5+.5)*r.width+r.left,sy=(-v.y*.5+.5)*r.height+r.top;if(sx>=x0&&sx<=x1&&sy>=y0&&sy<=y1)for(const g of groupOf(it))if(!got.some(q=>q.m===g.m))got.push(g);}
+    setSel(marq.add?[...SEL,...got.filter(g=>!SEL.some(q=>q.m===g.m))]:got);marq=null;marqEl.style.display='none';controls.enabled=true;try{wrap.releasePointerCapture(e.pointerId);}catch(_){}return;}
+  if(drag){const mv=drag.moved;drag=null;controls.enabled=true;try{wrap.releasePointerCapture(e.pointerId);}catch(_){}if(mv)commitAll();else snapW=null;return;}
+  if(down&&!down[2]&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5)deselect();down=null;});
+// groups: selecting one member selects the whole group
+function groupSel(){if(SEL.length<2)return;const ds=SEL.map(desc);GROUPS=GROUPS.map(g=>g.filter(x=>!ds.some(d=>same(d,x)))).filter(g=>g.length>1);GROUPS.push(ds);updSel();}
+function ungroupSel(){const ds=SEL.map(desc);GROUPS=GROUPS.filter(g=>!g.some(x=>ds.some(d=>same(d,x))));updSel();}
+// copy / paste: copies are clones of the selected elements, stored per layer and rebuilt with the layer
+let copyN=Date.now()%100000;
+function copySel(){CLIP=SEL.map(desc);$('tPaste').disabled=!CLIP.length;}
+function paste(){let src=CLIP.map(resolve).filter(Boolean);if(!src.length)return;
+  for(const it of [...src]){const isU=(it.L.feeds||[]).some(f=>f.m===it.m);if(!isU)continue;const y=(it.L.movs||[]).find(q=>q.part&&q.uid===it.m.key&&(q.key==='c:yard'||/y\d+$/.test(q.key)));if(y&&!src.some(q=>q.m===y))src.push({m:y,L:it.L});}
+  const hasU=src.some(it=>(it.L.feeds||[]).some(f=>f.m===it.m)||(it.m.copy&&it.m.copy.unit));
+  const bb=new THREE.Box3();for(const it of src)bb.union(new THREE.Box3().setFromObject(it.m.pv));const off=bb.max.x-bb.min.x+(hasU?Math.max(trafoDist,2+roadW+1.5)+9:6);
+  const nd=[],Ls=new Set();for(const it of src){const L=it.L,cs=L.opts.copies=L.opts.copies||[],mv=L.opts.moves=L.opts.moves||{},id=++copyN,base=mv[it.m.key]||{dx:0,dz:0,r:0};
+    const isUnit=(L.feeds||[]).some(f=>f.m===it.m)||!!(it.m.copy&&it.m.copy.unit);const isYard=!!(it.m.part&&(it.m.key==='c:yard'||/y\d+$/.test(it.m.key)));cs.push({id,src:it.m.key,srcUid:it.m.uid,sup:!!it.m.sup,unit:isUnit,yard:isYard,yardN:isYard?4:0});
+    mv['k:'+id]={...base,dx:(base.dx||0)+off};nd.push({lid:L.id,key:'k:'+id,uid:it.m.uid});Ls.add(L);}
+  for(const L of Ls)rebuild(L);const got=nd.map(resolve).filter(Boolean);if(got.length>1)GROUPS.push(got.map(desc));setSel(got);}
+function delCopies(){const cps=SEL.filter(it=>it.m.copy);if(!cps.length)return;const Ls=new Set();for(const it of cps){const L=it.L;L.opts.copies=(L.opts.copies||[]).filter(c=>c!==it.m.copy);delete L.opts.moves['k:'+it.m.copy.id];Ls.add(L);}
+  deselect();for(const L of Ls)rebuild(L);}
+// three's clone copies userData through JSON; pivots keep a back-reference to their movable, so strip it while cloning
+function cloneClean(o){const saved=[];o.traverse(q=>{saved.push([q,q.userData]);q.userData={};});const c=o.clone(true);for(const [q,u] of saved)q.userData=u;
+  const a=[],b2=[];o.traverse(q=>a.push(q));c.traverse(q=>b2.push(q));a.forEach((q,i)=>{if(q.userData.noise&&b2[i])b2[i].userData.noise=q.userData.noise;});return c;}
+function applyCopies(L,sup){const cs=(L.opts.copies||[]).filter(c=>!!c.sup===sup);if(!cs.length)return;const list=[];
+  for(const c of cs){const pool=[...(sup?L.smovs:L.movs),...list],src=pool.find(q=>q.key===c.src&&q.uid===c.srcUid)||pool.find(q=>q.key===c.src);if(!src||!src.pv)continue;
+    const host=src.pv.parent,hold=new THREE.Group();hold.position.copy(src.c0);hold.add(cloneClean(src.g));host.add(hold);
+    const m=mov(list,hold,'k:'+c.id,src.name.replace(/,.*$/,'').replace(/ \(kopi\)$/,'')+' (kopi)');m.host=host;m.copy=c;m.sup=sup;m.part=src.part;m.uid=src.uid;
+    if(c.unit&&!sup){const f=(L.feeds||[]).find(q=>q.m===src);L.feeds.push({m,dir:f?f.dir:-1});}
+    if(c.yard&&!sup)L.coolN=(L.coolN||0)+(c.yardN||4);}
+  applyMovs(sup?L.sup:L.g,list,L);(sup?L.smovs:L.movs).push(...list);}
+// toolbar
+function setTool(t){tool=tool===t?null:t;editOn=!!tool;for(const [id,v] of[['tMove','move'],['tRot','rot'],['tBox','box']])$(id).setAttribute('aria-pressed',tool===v);
+  $('editBox').hidden=!editOn;tcMode(tool==='rot'?'rotate':'translate');wrap.style.cursor=tool==='box'?'crosshair':tool?'pointer':'';if(!editOn)deselect();}
+$('tMove').addEventListener('click',()=>setTool('move'));$('tRot').addEventListener('click',()=>setTool('rot'));$('tBox').addEventListener('click',()=>setTool('box'));
+$('tGroup').addEventListener('click',groupSel);$('tUngroup').addEventListener('click',ungroupSel);$('tCopy').addEventListener('click',copySel);$('tPaste').addEventListener('click',paste);$('tDel').addEventListener('click',delCopies);
+$('tMirX').addEventListener('click',()=>mirror('x'));$('tMirZ').addEventListener('click',()=>mirror('z'));
+$('tSpin').addEventListener('click',()=>{controls.autoRotate=!controls.autoRotate;$('tSpin').setAttribute('aria-pressed',controls.autoRotate);});
+for(const b of document.querySelectorAll('#selBar [data-mv]'))b.addEventListener('click',()=>{const [x,z]=b.dataset.mv.split(',').map(Number);nudge(x,z,0);});
+for(const b of document.querySelectorAll('#selBar [data-rot]'))b.addEventListener('click',()=>nudge(0,0,+b.dataset.rot));
+$('selReset').addEventListener('click',()=>{if(!SEL.length)return;for(const it of SEL){it.m.pv.position.copy(it.m.c0);it.m.pv.rotation.y=0;it.m.pv.scale.set(1,1,1);}commitAll();});
+$('selClose').addEventListener('click',deselect);
+for(const [id,v] of[['eUnit',false],['ePart',true]])$(id).addEventListener('click',()=>{editPart=v;$('eUnit').setAttribute('aria-pressed',!v);$('ePart').setAttribute('aria-pressed',v);deselect();
+  $('editNote').textContent=v?'Klikk IT-, kraft- eller kjølecontaineren, aggregatet eller kjølergården i én enhet og flytt den. Alle enhetene følger etter så lenge lenken ikke er brutt.':'Klikk for å velge, Shift-klikk for flere, eller bruk «Velg område». Dra for å flytte. Piltaster flytter 0,5 m (Shift 5 m), Q og E roterer 15°. Ctrl+C, Ctrl+V og Ctrl+G kopierer, limer inn og grupperer.';});
+$('cUnlink').addEventListener('change',()=>{const L=LEV(),on=$('cUnlink').checked,mv=L.opts.moves=L.opts.moves||{};
+  // breaking the link copies the shared component edits into every unit, so nothing jumps; relinking drops the per-unit part edits
+  if(on){for(const f of L.feeds){const uid=f.m.key;for(const k2 of Object.keys(mv))if(k2.startsWith('c:')&&k2!=='c:yard')mv[uid+':'+k2.slice(2)]={...mv[k2]};else if(k2==='c:yard')mv[uid+':yard']={...mv[k2]};}
+    if(mv['c:yard'])for(const m of L.movs)if(m.key==='c:yard'&&m.uid)mv[m.uid[0]+'y'+m.uid.slice(1)]={...mv['c:yard']};}
+  else for(const k of Object.keys(mv))if(/^[AB]\d+:/.test(k)||/^[AB]y\d+$/.test(k))delete mv[k];
+  L.opts.unlink=on;deselect();rebuild(L);});
+$('bReset').addEventListener('click',()=>{const L=selL||focused||LEV();if(!L)return;L.opts.moves={};L.opts.copies=[];GROUPS=GROUPS.filter(g=>!g.some(x=>x.lid===L.id));deselect();rebuild(L);});
+
+/* ---------- Fossefall flow: steps, wanted power, site lookup, terrain, noise, trees, report ---------- */
+let STEP=3;const TGT={on:false,mw:10};
+const unitMW=o=>1.77*(o.nIT??2)/2,unitsFor=o=>Math.max(1,Math.min(283,Math.ceil(TGT.mw/(unitMW(o)*((o.mirrorRow||roadPos==='mid')?2:1)))));
+function setStep(n){STEP=n;for(const b of document.querySelectorAll('#flow button'))b.setAttribute('aria-pressed',+b.dataset.step===n);
+  for(const el2 of document.querySelectorAll('[data-steps]')){const st=el2.dataset.steps.split(',');el2.classList.toggle('stephide',!(st.includes('*')||st.includes(String(n))));}
+  const L=LEV();if(focused!==L){if(mode==='stack')for(const x of LAYERS)x.on=x===L;focus(L);}
+  const want=n===5;if(NOISE.on!==want||n===6){NOISE.on=want;rebuildTerr();}renderFlow();}
+for(const b of document.querySelectorAll('#flow button'))b.addEventListener('click',()=>setStep(+b.dataset.step));
+const fmtM3=v=>`${fmt0(v)} m³`;
+function renderFlow(){const L=LEV();if(!L)return;
+  const t=L.terrRes,ts=$('terrSum');ts.innerHTML='';if(t)for(const [k,v] of[['Kote for planert flate',`${f1(t.Ld)} m (rel. midtpunkt)`],['Skjæring',fmtM3(t.cut)],['Fylling',fmtM3(t.fill)],['Netto',Math.abs(t.cut-t.fill)<50?'i balanse':`${fmt0(Math.abs(t.cut-t.fill))} m³ ${t.cut>t.fill?'overskudd':'underskudd'}`],['Største skjæring / fylling',`${f1(t.mc)} / ${f1(t.mf)} m`],['Skråninger utenfor gjerdet',`${fmt0(t.sl)} m²`]])ts.append(el('dt',k),el('dd',v));
+  const nr=L.noiseRes,ns=$('noiseSum');ns.innerHTML='';if(nr)for(const [k,v] of[['Høyeste nivå ved gjerdet',`${fmt0(nr.fmax)} dB(A)`],['Ved nabobygget',nr.nb!=null?`${fmt0(nr.nb)} dB(A)`:'–'],['45 dB-sonen når ut til',`${fmt0(nr.d45)} m fra gjerdet`],['Areal over 45 dB utenfor gjerdet',`${f1(nr.a45/1000)} daa`]])ns.append(el('dt',k),el('dd',v));
+  const nU=L.opts.units||1,mult=(L.opts.mirrorRow||roadPos==='mid')?2:1;$('mwNote').textContent=`${nU*mult} enheter × ${f1(unitMW(L.opts))} MW = ${f1(nU*mult*unitMW(L.opts))} MW IT${TGT.on?` (mål ${f1(TGT.mw)} MW)`:''}.`;
+  if(STEP===6)renderReport();}
+function reportData(){const L=LEV(),t=L.terrRes||{},nr=L.noiseRes,sum=L.sum||[];const g=[];
+  g.push(['Sted',[['Adresse / eiendom',SITE.addr||SITE.mat||'ikke oppgitt'],['Koordinater',SITE.lat!=null?`${SITE.lat.toFixed(5)}, ${SITE.lon.toFixed(5)}`:'–'],['Høyde over havet',SITE.elev!=null?`${fmt0(SITE.elev)} moh.`:'–'],['Terrenggrunnlag',SITE.grid?'Kartverket høydedata':`slidere: ${f1(SITE.slope)} % fall mot ${SITE.dir}°, ujevnhet ${f1(SITE.rough)} m`]]]);
+  g.push(['Effekt og enheter',[['Ønsket IT-effekt',TGT.on?`${f1(TGT.mw)} MW`:'ikke satt'],...sum.slice(0,6)]]);
+  g.push(['Logistikk og areal',sum.slice(6)]);
+  g.push(['Terreng',[['Løsning',t.mode==='cut'?'Gravd inn':t.mode==='top'?`Satt oppå${TERR.piers?' (enheter på søyler)':''}`:'Planert, balansert'],['Skjæring',fmtM3(t.cut||0)],['Fylling',fmtM3(t.fill||0)],['Utjevning (netto)',Math.abs((t.cut||0)-(t.fill||0))<50?'i balanse':`${fmt0(Math.abs((t.cut||0)-(t.fill||0)))} m³ ${(t.cut||0)>(t.fill||0)?'overskudd':'underskudd'}`],['Største skjæring / fylling',`${f1(t.mc||0)} / ${f1(t.mf||0)} m`],['Skråningsareal',`${fmt0(t.sl||0)} m²`]]]);
+  g.push(['Støy',nr?[['Kilder',nr.src==='cool'?'tørrkjølere':nr.src==='gen'?'aggregater':'tørrkjølere og aggregater'],['LwA tørrkjøler / aggregat',`${NOISE.lwDC-(NOISE.low?6:0)} / ${NOISE.lwGen} dB`],['Høyeste nivå ved gjerdet',`${fmt0(nr.fmax)} dB(A)`],['Ved nabobygget',nr.nb!=null?`${fmt0(nr.nb)} dB(A)`:'–'],['45 dB-sonen utenfor gjerdet',`${fmt0(nr.d45)} m, ${f1(nr.a45/1000)} daa`]]:[['Støykart','åpne steg 5 for å beregne']]]);
+  g.push(['Vegetasjon',[['Trær i belte rundt gjerdet',TREES.on?`${fmt0(L.treeN||0)} stk i ${TREES.rows} rekker`:'ingen']]]);
+  return g;}
+function renderReport(){const R=$('report');R.innerHTML='';for(const [h,rows] of reportData()){R.append(el('h5',h));const tb=document.createElement('table');for(const [k,v] of rows){const tr=document.createElement('tr');tr.append(el('td',k),el('td',String(v)));tb.append(tr);}R.append(tb);}}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('repDl').addEventListener('click',async()=>{const d=new Date().toISOString().slice(0,10);let h=`<!DOCTYPE html><html lang="no"><head><meta charset="utf-8"><title>Fossefall · oppsummering ${d}</title><style>body{font:15px/1.45 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;color:#111}h1{font-size:26px}h2{font-size:16px;margin-top:22px;border-bottom:1px solid #ccc}td{padding:3px 6px;border-bottom:1px solid #eee}td:last-child{text-align:right;font-weight:700}table{width:100%;border-collapse:collapse}p{color:#555;font-size:13px}</style></head><body><h1>Fossefall · oppsummering av arbeidsvariant</h1><p>Generert ${d} fra «Modulære datasentre i skala 1:1». Tall for vei, terreng og støy er skisseanslag, ikke prosjekterte verdier.</p>`;
+  for(const [hd,rows] of reportData()){h+=`<h2>${esc(hd)}</h2><table>`;for(const [k,v] of rows)h+=`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;h+='</table>';}
+  h+=`<p>Forutsetninger: last = IT × 1,22; trafo 3,15 MVA; støy med fri lydutbredelse (Lp = LwA − 20·log r − 8) uten skjerming; skråninger 1:${f1(TERR.ratio)}; planert flate innenfor gjerdet.</p></body></html>`;
+  try{const dl=window.claude?await claude.use('downloads'):{save:async o=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.data],{type:'text/html'}));a.download=o.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}};if(!dl){$('repNote').textContent='Nedlasting er ikke tilgjengelig i denne visningen.';return;}await dl.save({filename:`fossefall-rapport-${d}.html`,data:h});$('repNote').textContent='Rapporten er lagret.';}
+  catch(e){$('repNote').textContent='Nedlastingen ble avbrutt.';}});
+// wanted power
+{const e=$('sMW');e.addEventListener('input',()=>{$('oMW').textContent=String(e.value).replace('.',',')+' MW';});
+  e.addEventListener('change',()=>{TGT.on=true;TGT.mw=+e.value;const L=LEV();L.opts.units=unitsFor(L.opts);$('sUnits').value=L.opts.units;$('sUnits').dispatchEvent(new Event('input'));buildLayer(L);layout();focus(L);});}
+$('sUnits').addEventListener('change',()=>{TGT.on=false;},true);
+// site lookup at Kartverket (works only where the page may reach ws.geonorge.no)
+async function gj(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
+function pickSite(a){SITE.lat=a.lat;SITE.lon=a.lon;SITE.addr=a.name;$('siteStatus').textContent=`Valgt: ${a.name} (${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}). Hent terreng for å bruke Kartverkets høyder.`;$('terrGo').disabled=false;$('adrHits').innerHTML='';renderFlow();}
+$('adrGo').addEventListener('click',async()=>{const q=$('adrQ').value.trim(),m=$('matQ').value.trim();SITE.mat=m;const H=$('adrHits');H.innerHTML='';$('siteStatus').textContent='Søker …';
+  try{let list=[];
+    if(m){const mm2=m.match(/^(\d{4})\s*-\s*(\d+)\s*\/\s*(\d+)/);if(!mm2)throw new Error('Skriv gnr/bnr som 3823-12/3');
+      const j=await gj(`https://ws.geonorge.no/adresser/v1/sok?kommunenummer=${mm2[1]}&gardsnummer=${mm2[2]}&bruksnummer=${mm2[3]}&treffPerSide=6&utkoordsys=4258`);
+      list=(j.adresser||[]).map(a=>({name:`${a.adressetekst}, ${a.kommunenavn} (${m})`,lat:a.representasjonspunkt.lat,lon:a.representasjonspunkt.lon}));
+      if(!list.length){const g2=await gj(`https://ws.geonorge.no/eiendom/v1/geokoding?kommunenummer=${mm2[1]}&gardsnummer=${mm2[2]}&bruksnummer=${mm2[3]}&utkoordsys=4258`);const f2=(g2.features||[])[0];if(f2){const c2=f2.geometry.coordinates;list=[{name:`Eiendom ${m}`,lat:c2[1],lon:c2[0]}];}}}
+    else if(q){const j=await gj(`https://ws.geonorge.no/adresser/v1/sok?sok=${encodeURIComponent(q)}&treffPerSide=6&utkoordsys=4258`);
+      list=(j.adresser||[]).map(a=>({name:`${a.adressetekst}, ${a.kommunenavn}`,lat:a.representasjonspunkt.lat,lon:a.representasjonspunkt.lon}));}
+    else{SITE.addr='';$('siteStatus').textContent='Skriv adresse eller gnr/bnr.';return;}
+    if(!list.length){$('siteStatus').textContent='Ingen treff hos Kartverket.';return;}
+    $('siteStatus').textContent=`${list.length} treff. Velg ett:`;for(const a of list){const li=document.createElement('li'),bt=document.createElement('button');bt.textContent=a.name;bt.addEventListener('click',()=>pickSite(a));li.append(bt);H.append(li);}}
+  catch(e){SITE.addr=q||m;$('siteStatus').textContent=`Fikk ikke kontakt med Kartverket herfra (${String(e.message||e).slice(0,60)}). Adressen brukes i rapporten, og terrenget beskrives med sliderne under.`;renderFlow();}});
+$('terrGo').addEventListener('click',async()=>{if(SITE.lat==null)return;const n=21,E=400,lat0=SITE.lat,lon0=SITE.lon,mx=111320*Math.cos(lat0*Math.PI/180),pts=[];
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=-E+i*2*E/(n-1),z=-E+j*2*E/(n-1);pts.push([lon0+x/mx,lat0-z/111320]);}
+  $('siteStatus').textContent='Henter høyder fra Kartverket …';
+  try{const h=[];for(let k=0;k<pts.length;k+=50){const j=await gj(`https://ws.geonorge.no/hoydedata/v1/punkt?koordsys=4258&geojson=false&punkter=${encodeURIComponent(JSON.stringify(pts.slice(k,k+50)))}`);for(const p of j.punkter)h.push(p.z??0);}
+    const c=h[Math.floor(n/2)*n+Math.floor(n/2)];SITE.grid={n,E,h,h0:c};SITE.elev=c;SITE.src='Kartverket';$('siteStatus').textContent=`Terreng hentet: ${n}×${n} punkter over ${2*E} × ${2*E} m, ${fmt0(c)} moh. i midten.`;applySup();}
+  catch(e){$('siteStatus').textContent=`Fikk ikke hentet høyder fra Kartverket (${String(e.message||e).slice(0,60)}). Bruk sliderne.`;}});
+for(const [id,out,unit,fn] of[['sSlope','oSlope',' %',v=>SITE.slope=v],['sSDir','oSDir','°',v=>SITE.dir=v],['sRough','oRough',' m',v=>SITE.rough=v],['sRatio','oRatio','',v=>TERR.ratio=v],['sLwDC','oLwDC',' dB',v=>NOISE.lwDC=v],['sLwGen','oLwGen',' dB',v=>NOISE.lwGen=v],['sTRows','oTRows','',v=>TREES.rows=v],['sTSp','oTSp',' m',v=>TREES.spacing=v]]){const e=$(id);
+  e.addEventListener('input',()=>{$(out).textContent=id==='sRatio'?`1 : ${String(e.value).replace('.',',')}`:String(e.value).replace('.',',')+unit;});
+  e.addEventListener('change',()=>{fn(+e.value);if(['sSlope','sSDir','sRough'].includes(id))SITE.grid=null;rebuildTerr();});}
+for(const [id,m] of[['tmCut','cut'],['tmBal','balance'],['tmTop','top']])$(id).addEventListener('click',()=>{TERR.mode=m;for(const [i2,m2] of[['tmCut','cut'],['tmBal','balance'],['tmTop','top']])$(i2).setAttribute('aria-pressed',m===m2);rebuildTerr();});
+$('cPiers').addEventListener('change',()=>{TERR.piers=$('cPiers').checked;rebuildTerr();});
+for(const [id,m] of[['nsCool','cool'],['nsGen','gen'],['nsBoth','both']])$(id).addEventListener('click',()=>{NOISE.src=m;for(const [i2,m2] of[['nsCool','cool'],['nsGen','gen'],['nsBoth','both']])$(i2).setAttribute('aria-pressed',m===m2);rebuildTerr();});
+$('cLow').addEventListener('change',()=>{NOISE.low=$('cLow').checked;rebuildTerr();});
+$('cTrees').addEventListener('change',()=>{TREES.on=$('cTrees').checked;rebuildTerr();});
+toggle('tGhost',on=>{showGhost=on;layout();});toggle('tLock',on=>{locked=on;});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(sel&&editKey(e))return;if(mode!=='stack')return;if(e.key==='ArrowRight'){e.preventDefault();step(1);}else if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}});
+
+const info=$('info'), panel=document.querySelector('.panel'), mq=matchMedia('(min-width:1100px)');
+function placeInfo(){resize();}
+mq.addEventListener('change',placeInfo);
+let free={w:1,h:1};
+function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);
+  const pr=panel.getBoundingClientRect();let x0=0,x1=w,y0=0,y1=h;
+  if(w>700){x0=pr.right;if(info.classList.contains('side'))x1=info.getBoundingClientRect().left;}else{y1=pr.top;}
+  free={w:Math.max(x1-x0,100),h:Math.max(y1-y0,100)};
+  const dx=(x0+x1)/2-w/2, dy=h/2-(y0+y1)/2;
+  if(Math.abs(dx)>1||Math.abs(dy)>1){const fw=w+2*Math.abs(dx),fh=h+2*Math.abs(dy);camera.setViewOffset(fw,fh,dx>0?0:2*Math.abs(dx),dy>0?2*dy:0,w,h);}else camera.clearViewOffset();
+  const tb=$('tour');tb.style.left=w>700?((x0+x1)/2)+'px':'50%';$('selBar').style.left=tb.style.left;$('tools').style.left=tb.style.left;
+  camera.updateProjectionMatrix();}
+const ro=new ResizeObserver(resize); ro.observe(wrap);
+
+for(const l of LAYERS) buildLayer(l);
+for(const l of LAYERS) l.on=l===LAYERS[0];
+layout(); placeInfo();
+camera.position.set(90,95,190); controls.target.set(0,0,-10); controls.update();
+focus(null); if(fly){camera.position.copy(fly.tP);controls.target.copy(fly.tT);fly=null;}
+setStep(3);
+// ---- Modulverksted: innebygd 1:1-visning (?embed=1). Sammensetningen sendes til foreldresiden med postMessage.
+if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-embed'){
+  document.documentElement.classList.add('embed');
+  const st=document.createElement('style');st.textContent='#flow,#layDet,[data-steps="1"],[data-steps="2"],[data-steps="4"],[data-steps="5"],[data-steps="6"],[data-steps="3,5"],details[data-steps="3"],#levCtl>details:not(:first-child),#levCtl .sl:has(#sUnits),#levCtl .sl:has(#sUnits)+.note,header.hd,.row:has(#mStack){display:none!important}';document.head.append(st);
+  const SL={nIT:'sNIT',nPW:'sNPW',nCO:'sNCO',nDC:'sNDC',cGap:'sCGap',platH:'sPlatH',coolGap:'sCoolGap',slabM:'sSlabM',slabT:'sSlabT',chD:'sChD',chR:'sChR'},KEYS=[...Object.keys(SL),'found','coolPos'];
+  let synced=false;const send=()=>{if(!synced)return;const o=LEV().opts,out={};for(const k of KEYS)if(o[k]!=null)out[k]=o[k];parent.postMessage({type:'fossefall-armada',opts:out},'*');};
+  const bl0=buildLayer;buildLayer=function(L,...a){const r=bl0(L,...a);if(L&&L.id==='leviathan')send();return r;};
+  {const L=LEV();TGT.on=false;L.opts.units=1;$('sUnits').value=1;$('sUnits').dispatchEvent(new Event('input'));}
+  addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data;if(!d||d.type!=='fossefall-armada-set'||!d.opts)return;const L=LEV(),o=L.opts;let ch=false;
+    for(const k of KEYS){const v=d.opts[k];if(v==null)continue;if(o[k]!==v){o[k]=v;ch=true;}if(SL[k]){const el=$(SL[k]);if(el){el.value=v;el.dispatchEvent(new Event('input'));}}}
+    for(const [id,m] of[['fPier','pier'],['fSlab','slab'],['fPads','pads']])$(id).setAttribute('aria-pressed',o.found===m);$('cEnd').setAttribute('aria-pressed',o.coolPos!=='par');$('cPar').setAttribute('aria-pressed',o.coolPos==='par');
+    for(const [id,p] of[['pArm',{nIT:2,nPW:2,nCO:2,nDC:4,cGap:0}],['pSimple',{nIT:1,nPW:1,nCO:1,nDC:2,cGap:1.2}]])$(id).setAttribute('aria-pressed',Object.entries(p).every(([k,v])=>o[k]===v));
+    const first=!synced;synced=true;if(ch||first){buildLayer(L);layout();focus(L);}});
+  setTimeout(()=>{const L=LEV();buildLayer(L);layout();focus(L);parent.postMessage({type:'fossefall-armada-ready'},'*');},0);
+}
+
+const clock=new THREE.Clock(), v=new V3(), sunOff=new V3(40,70,35); let first=true;
+const ease=t=>t*t*(3-2*t);
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(fly){if(fly.s===undefined)fly.s=performance.now();fly.t=Math.min(1,(performance.now()-fly.s)/1100);const e=ease(fly.t);camera.position.lerpVectors(fly.fP,fly.tP,e);controls.target.lerpVectors(fly.fT,fly.tT,e);if(fly.t>=1)fly=null;}
+  for(const k in S){const st=dt/DUR[k];S[k]=reduce?T[k]:S[k]<T[k]?Math.min(T[k],S[k]+st):Math.max(T[k],S[k]-st);}
+  const a=ease(S.door)*1.45, ex=ease(S.exp);
+  for(const l of LAYERS){if(!l.on)continue;for(const d of l.doors) d.piv.rotation.y=d.dir*a;for(const o of l.lifts) o.position.copy(o.userData.p0).addScaledVector(o.userData.d,ex);}
+  if(Math.abs(ex-lastEx)>1e-4||(ex>0.02)!==(lastEx>0.02)){const showCut=ex>0.02;for(const l of LAYERS)if(l.cut)for(const m of l.cut)m.visible=!cutOn||showCut;lastEx=ex;}
+  const p=1-S.rack; for(const r of [].concat(pod.racks,...LAYERS.filter(l=>l.on&&l.racks).map(l=>l.racks))){const t=Math.min(1,Math.max(0,p*1.8-0.8*r.k)),sy=1-ease(t);r.piv.scale.y=Math.max(sy,0.001);r.piv.visible=sy>0.002;}
+  for(const l of LAYERS){const d=l.demo;if(!d)continue;const pl=d.plat;
+    if(d.t>=0){d.t+=dt;const seg=[3,2,4,4,3,3],P2=d.pts;let t=d.t,i=0;while(i<seg.length&&t>seg[i]){t-=seg[i];i++;}
+      const u=i<seg.length?ease(Math.min(1,t/seg[i])):1;d.slot.visible=false;d.mv.visible=true;
+      if(i===0){pl.position.y=0.05+(d.platY-0.05)*u;d.mv.position.set(...P2[0]);}
+      else if(i<=4){const a=P2[i-1],b=P2[i];d.mv.position.set(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u);if(i===3)pl.position.y=d.platY+(0.05-d.platY)*u;}
+      else if(i>=seg.length){d.t=-1;d.mv.visible=false;d.slot.visible=true;pl.position.y=0.05;}}
+    for(const c of pl.userData.cables)c.scale.y=Math.max(0.1,pl.userData.top-pl.position.y);}
+  for(const l of LAYERS){const tr=l.turn;if(!tr||tr.t<0)continue;tr.t+=dt;const dur=16,u=tr.t/dur;
+    if(u>=1||!l.on){tr.t=-1;tr.T.visible=tr.Tr.visible=false;continue;}
+    const Rk=10.4,Lt=8.3,Rr=Math.sqrt(Rk*Rk-Lt*Lt),phi=Math.acos(Rr/Rk),th=-Math.PI/2+u*Math.PI*2;
+    const kx=tr.cx+Rk*Math.cos(th),kz=tr.cz+Rk*Math.sin(th),dx=-Math.sin(th),dz=Math.cos(th);
+    tr.T.visible=tr.Tr.visible=true;tr.T.position.set(kx+dx*1.6,0,kz+dz*1.6);tr.T.rotation.y=-Math.atan2(dz,dx);
+    const ax=tr.cx+Rr*Math.cos(th-phi),az=tr.cz+Rr*Math.sin(th-phi);tr.Tr.position.set(kx,0,kz);tr.Tr.rotation.y=-Math.atan2(kz-az,kx-ax);}
+  sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(sunOff);
+  controls.update(); renderer.render(scene,camera);
+  {const W=labelsEl.clientWidth,H=labelsEl.clientHeight;
+    for(const an of anchors){const vis=(an.kind==='dim'||showLabels)&&(an.kind==='name'||an.kind==='dim'||focused===an.layer)&&visChain(an.o);
+      if(!vis){an.el.style.display='none';continue;}
+      an.o.getWorldPosition(v);v.project(camera);const on=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;an.el.style.display=on?'':'none';
+      if(on) an.el.style.transform=`translate(${(v.x*.5+.5)*W}px,${(-v.y*.5+.5)*H}px) translate(-50%,-140%)`;}}
+  if(first){first=false;$('msg').remove();}
+});
+}
+</script>
+<script>setTimeout(()=>{const m=document.getElementById('msg');if(m)m.textContent='3D-biblioteket lastet ikke. Sjekk nettverket og last siden på nytt.';},12000);</script>
+</body>
+</html>
