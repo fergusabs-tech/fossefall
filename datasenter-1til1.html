@@ -1534,7 +1534,7 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
     for(const k of KEYS){const v=d.opts[k];if(v==null)continue;if(o[k]!==v){o[k]=v;ch=true;}if(SL[k]){const el=$(SL[k]);if(el){el.value=v;el.dispatchEvent(new Event('input'));}}}
     for(const [id,m] of[['fPier','pier'],['fSlab','slab'],['fPads','pads']])$(id).setAttribute('aria-pressed',o.found===m);$('cEnd').setAttribute('aria-pressed',o.coolPos!=='par');$('cPar').setAttribute('aria-pressed',o.coolPos==='par');
     for(const [id,p] of[['pArm',{nIT:2,nPW:2,nCO:2,nDC:4,cGap:0}],['pSimple',{nIT:1,nPW:1,nCO:1,nDC:2,cGap:1.2}]])$(id).setAttribute('aria-pressed',Object.entries(p).every(([k,v])=>o[k]===v));
-    const first=!synced;synced=true;if(ch||first){buildLayer(L);layout();focus(L);}});
+    if(d.dims){const nf=v=>String(Math.round(v*10)/10).replace('.',',');L.dims='fotavtrykk '+nf(d.dims.l)+' × '+nf(d.dims.w)+' m (samme mål som i Modulverksted)';L.mw=nf(d.dims.mw)+' MW IT';}const first=!synced;synced=true;if(ch||first){buildLayer(L);layout();focus(L);}});
 
   // ---- Tomta og strukturen fra Modulverksted, med detaljerte 1:1-enheter og flytt/roter-verktøy.
   const SITE={g:null,data:null,on:false,tmpl:null,tmplKey:''},tc2=new TransformControls(camera,renderer.domElement);tc2.setSize(1.15);tc2.showY=false;tc2.setTranslationSnap(0.5);tc2.setRotationSnap(Math.PI/36);scene.add(tc2);
