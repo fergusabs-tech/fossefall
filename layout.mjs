@@ -24,7 +24,7 @@ export function armadaGeometry(a0){
  // trafo ved siden av containerblokken i fronten, slik at alle containerendene (GPU og kraft) er fri for utbytting med vogntog
  const tz=i=>i?zB1+.6+tw/2:zB0-.6-tw/2;for(let i=0;i<tr.count;i++)out.push(['T'+(i?i+1:''),'Trafo '+(i+1)+' · '+String(tr.mva).replace('.',',')+' MVA',ox+tl/2,tz(i),tl,tw,2.7,'#c9a227']);
  const zLo=Math.min(0,...out.map(m=>m[3]-m[5]/2-.5)),zHi=Math.max(FZ,...out.map(m=>m[3]+m[5]/2+.5)),czC=(zLo+zHi)/2,length=x0+YW+1.2,width=Math.max(zHi-zLo,YD+2);
- return {length,width,itMW:armadaIT(a),trafo:tr,gensets:armadaGensets(a),blockW,yard:{n:N,cols,rows,w:YW,d:YD},modules:out.map(([id,name,x,y,w,d,h,color])=>[id,name,x-length/2,y-czC,w,d,h,color])};
+ return {length,width,ox0:length/2,oz0:czC,itMW:armadaIT(a),trafo:tr,gensets:armadaGensets(a),blockW,yard:{n:N,cols,rows,w:YW,d:YD},modules:out.map(([id,name,x,y,w,d,h,color])=>[id,name,x-length/2,y-czC,w,d,h,color])};
 }
 export function applyArmadaCatalog(c,a){if(!a)return c;const g=armadaGeometry(a);c.unit.itMW=Math.round(g.itMW*1e6)/1e6;c.unit.length={value:Math.round(g.length*100)/100,status:'assumed',source:'Armada-sammensetning i Modulverksted 1:1 (skissemål)'};c.unit.width={value:Math.round(g.width*100)/100,status:'assumed',source:'Armada-sammensetning i Modulverksted 1:1 (skissemål)'};c.unit.name='Leviathan · '+a.nIT+' GPU + '+a.nPW+' kraft + '+a.nCO+' kjøle + '+a.nDC+' tørrkjølere';return c;}
 export function moduleLayout(s,c,id){

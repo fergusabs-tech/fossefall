@@ -7,11 +7,12 @@ import {clearanceVolumes,buildingVolume} from './clearance.mjs';
 import {roadScene} from './roads-scene.mjs';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
+import {RoomEnvironment} from './vendor/addons/environments/RoomEnvironment.js';
 import {elevation,transform} from './engine.mjs';
 import {inPolygons,localPolygons,toLocal,toGeo} from './geo.mjs';
 import {terrainMap,worldPixel,mapFrame} from './map-texture.mjs';
 import {noiseColor} from './noise.mjs';
-import {allTrees,treeConflict} from './trees.mjs';import {naturalPoints} from './editor-context.mjs';
+import {allTrees,treeConflict} from './trees.mjs';import {leviathanModel,gensetModel,trafoStationModel} from './leviathan-model.mjs';import {armadaGeometry} from './layout.mjs';import {naturalPoints} from './editor-context.mjs';
 // V0.18: tegnestil for presentasjonen (samme uttrykk som aksonometriene i designmanualen):
 // hvite volumer, tynne mørke linjer og aksentfargen #5d788f som eneste farge (GPU-containerne).
 const TEGN_LINJE=new THREE.LineBasicMaterial({color:0x282b26,transparent:true,opacity:.55});
@@ -25,6 +26,9 @@ function mapForestTrees(data,site,b,s,t,result,exchange){const c=data.canvas,fr=
   if(green<3)continue;if(inner&&inPolygons(p,inner))continue;if(ex.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<9))continue;if(treeConflict(p,s,result,site,t,true))continue;const ground=finishedElevation(p.x,p.y,s,t,result);if(ground==null)continue;
   out.push({x:p.x,y:p.y,ground,height:7+(p.variation??Math.random())*9,source:'Skog i Kartverkets topokart (representativt)'});if(out.length>=1500)break;}
  return out;}
+// Tegnestil for den detaljerte Leviathan-modellen: materialene dempes mot papirfargen.
+const TEGN_MAT=new WeakMap();
+function tegnModell(g){g.traverse(o=>{if(!o.isMesh)return;const one=m=>{if(!m||!m.color)return m;if(TEGN_MAT.has(m))return TEGN_MAT.get(m);const c=m.color.clone(),l=c.r*.3+c.g*.59+c.b*.11,p=new THREE.Color('#f2f0e8').lerp(new THREE.Color(l,l,l),.55).lerp(c,.25),n=new THREE.MeshLambertMaterial({color:p,map:m.map||null,transparent:m.transparent,opacity:m.opacity,side:m.side});TEGN_MAT.set(m,n);return n;};o.material=Array.isArray(o.material)?o.material.map(one):one(o.material);});}
 function tegnFarge(color){const c=new THREE.Color(color),hex='#'+c.getHexString();if(['#647e90','#5d788f'].includes(hex))return '#5d788f';const {r,g,b}=c;if(g>r+.06&&g>b+.02)return '#d9ddd0';if(b>r+.08&&b>g)return '#d3dde4';const l=.299*r+.587*g+.114*b;return new THREE.Color().setScalar(.9+.1*l);}
 export class ModelView{
  constructor(canvas){
@@ -61,6 +65,8 @@ export class ModelView{
   if(focus){const box=new THREE.Box3();for(const t of targets)box.expandByObject(t);const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),distance=Math.max(size.x,size.y,size.z,5)*1.6;this.controls.target.copy(center);this.camera.position.copy(center).add(new THREE.Vector3(distance,distance*.8,distance));this.camera.zoom=1;this.camera.updateProjectionMatrix();this.controls.update();}
  }
 
+ // Samme lyssetting av metall og glass som i fane 4: romlys som refleksjon, bare på Leviathan-modellens materialer.
+ litModel(g){if(globalThis.FOSSEFALL_TEGNESTIL)return g;try{if(!this.envTex){const pm=new THREE.PMREMGenerator(this.renderer);this.envTex=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();}const done=this.envDone||(this.envDone=new WeakSet());g.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!done.has(m)&&'envMap' in m){m.envMap=this.envTex;m.envMapIntensity=.9;m.needsUpdate=true;done.add(m);}});}catch{}return g;}
  treeMeshes(g,trees,suffix=''){const trunk=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),this.mat('#87735a'),trees.length),crown=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),this.mat('#ffffff'),trees.length),pose=new THREE.Object3D();trunk.name='Traer_stammer'+suffix;crown.name='Traer_kroner'+suffix;for(const [i,tree]of trees.entries()){const variation=Math.abs(Math.sin(tree.x*12.9898+tree.y*78.233)*43758.5453)%1;pose.position.set(tree.x,tree.ground+tree.height*.28,tree.y);pose.rotation.set(0,0,0);pose.scale.set(.25,tree.height*.56,.25);pose.updateMatrix();trunk.setMatrixAt(i,pose.matrix);pose.position.y=tree.ground+tree.height*.7;pose.rotation.y=variation*Math.PI;pose.scale.set(tree.height*(.24+variation*.1),tree.height*(.32+variation*.12),tree.height*.28);pose.updateMatrix();crown.setMatrixAt(i,pose.matrix);crown.setColorAt(i,new THREE.Color(tree.source==='Plantingsskisse'?'#3e8067':'#597649').multiplyScalar(.85+variation*.3));}trunk.instanceMatrix.needsUpdate=true;crown.instanceMatrix.needsUpdate=true;g.add(trunk,crown);return [trunk,crown];}
  showPlateFeedback(feedback,units=[]){if(this.plateFeedbackGroup){this.plateFeedbackGroup.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});this.scene.remove(this.plateFeedbackGroup);}const g=new THREE.Group();this.plateFeedbackGroup=g;this.scene.add(g);for(const u of units){const r=rect(u,u.envelopeW+1,u.envelopeD+1);this.path(g,'Valgte_plater',[...r,r[0]].map(p=>[p.x,p.y,(u.z||0)+.5]),'#147a9b',.1,true);}if(!feedback)return;const f=feedback,color=f.overlap||f.tooClose?'#bd354e':f.snapped?'#00875e':'#166ac1',z=Math.max(f.zA,f.zB)+.65,height=this.canvas.clientHeight||600,pixel=this.camera.isOrthographicCamera?(this.camera.top-this.camera.bottom)/(this.camera.zoom*height):2*this.camera.position.distanceTo(new THREE.Vector3(f.from.x,z,f.from.y))*Math.tan(this.camera.fov*Math.PI/360)/height;for(const [name,edge,c]of [['Kant_som_flyttes',f.sourceEdge,'#00a6c8'],['Kant_som_mottes',f.targetEdge,color]])this.path(g,name,edge.map(p=>[p.x,p.y,z]),c,pixel*2);this.path(g,'Fri_avstand',[[f.from.x,f.from.y,z],[f.to.x,f.to.y,z]],color,.09,true);for(const p of [f.from,f.to]){const marker=new THREE.Mesh(new THREE.SphereGeometry(pixel*3,8,6),new THREE.MeshBasicMaterial({color,depthTest:false}));marker.position.set(p.x,z,p.y);g.add(marker);}g.traverse(o=>{if(o.material)o.material.depthTest=false;o.renderOrder=105;});const label=g.children.find(o=>o.isSprite);if(label){const height=this.canvas.clientHeight||600,worldPerPixel=this.camera.isOrthographicCamera?(this.camera.top-this.camera.bottom)/(this.camera.zoom*height):2*this.camera.position.distanceTo(label.position)*Math.tan(this.camera.fov*Math.PI/360)/height;label.scale.set(260*worldPerPixel,34*worldPerPixel,1);label.position.y=z+3;label.center.set(.5,-.3);}}
  showSelection(q,mode){
@@ -115,19 +121,21 @@ export class ModelView{
    for(const f of site.buildings?.features||[])for(const poly of localPolygons(f.geometry,site.origin)){const volume=buildingVolume(f,poly,p=>elevation(p.x,p.y,s,t));if(volume.bottom==null||volume.illustrationTop==null)continue;const shape=new THREE.Shape(poly[0].map(p=>new THREE.Vector2(p.x,-p.y)));for(const hole of poly.slice(1))shape.holes.push(new THREE.Path(hole.map(p=>new THREE.Vector2(p.x,-p.y))));const geometry=new THREE.ExtrudeGeometry(shape,{depth:volume.illustrationTop-volume.bottom,bevelEnabled:false});geometry.rotateX(-Math.PI/2);geometry.translate(0,volume.bottom,0);const mesh=new THREE.Mesh(geometry,this.mat('#a3adb3',.7));mesh.name=volume.top==null?'OSM_bygg_ANTATT_hoyde':'OSM_bygg_konservativ_terrengkonvolutt';g.add(mesh);}
 
   }
+  const LEV=s.armada&&s.unitModel!=='boxes'?(()=>{try{const geo=armadaGeometry(s.armada),light=result.units.length>8||!!globalThis.FOSSEFALL_TEGNESTIL;const tpl=leviathanModel(s.armada,{light});this.litModel(tpl);return {geo,tpl,c:geo.modules.find(m=>m[0]==='C')};}catch(e){console.warn('Leviathan-modell feilet',e);return null;}})():null;this.unitModel=LEV?'leviathan':'boxes';
   for(const u of result.units){
    const unit=new THREE.Group();unit.name=u.id;unit.userData.entity="unit:"+u.id;unit.userData.fieldId=u.fieldId;unit.userData.plateGroup=u.plateGroup;unit.position.set(u.x,u.z,u.y);unit.rotation.y=-u.angle;g.add(unit);
    const w=u.pad.w,d=u.pad.d,cx=u.pad.x,cy=u.pad.y,sx=w/36.3,sy=d/13.6;
    if(s.layers.structure){
-    this.box(unit,'Betongdekke_konsept',cx,cy,-.15,w,d,.30,'#bdb8ae');
+    if(!LEV)this.box(unit,'Betongdekke_konsept',cx,cy,-.15,w,d,.30,'#bdb8ae');
     for(let ix=-1;ix<=1;ix++)for(let iy=-1;iy<=1;iy++){
      const p=transform({x:cx+ix*w*.47,y:cy+iy*d*.45},u),terrainZ=elevation(p.x,p.y,s,t);if(terrainZ==null)continue;
      const length=Math.max(.20,u.z-terrainZ);this.box(unit,'Soyle_ikke_dimensjonert',cx+ix*w*.47,cy+iy*d*.45,-length/2,.45,.45,length,'#aaa49b');
     }
-    for(let x=-w/2;x<w/2;x+=6)this.path(unit,'Elementfuge',[[cx+x,cy-d/2,.015],[cx+x,cy+d/2,.015]],'#958e81',.025);
+    if(!LEV)for(let x=-w/2;x<w/2;x+=6)this.path(unit,'Elementfuge',[[cx+x,cy-d/2,.015],[cx+x,cy+d/2,.015]],'#958e81',.025);
    }
    const modules=result.components[Number(u.id.slice(1))-1];
-   for(const m of modules){const part=new THREE.Group();part.userData.entity="module:"+u.id+":"+m.id;part.position.set(m.x,m.z||0,m.y);part.rotation.y=-m.angle;unit.add(part);this.box(part,m.id+'_illustrasjon',0,0,m.h/2,m.w,m.d,m.h,m.color).userData.entity='module:'+u.id+':'+m.id;
+   if(LEV){const inst=LEV.tpl.clone(true),mc=modules.find(m=>m.id==='C'),fx=mc&&LEV.c&&Math.abs(mc.x-LEV.c[2])>.5?-1:1,fz=mc&&LEV.c&&Math.abs(mc.y-LEV.c[3])>.5?-1:1;inst.scale.set(fx,1,fz);inst.position.set(-LEV.geo.ox0*fx,0,-LEV.geo.oz0*fz);inst.userData.entity='unit:'+u.id;if(globalThis.FOSSEFALL_TEGNESTIL)tegnModell(inst);unit.add(inst);}
+   if(!LEV)for(const m of modules){const part=new THREE.Group();part.userData.entity="module:"+u.id+":"+m.id;part.position.set(m.x,m.z||0,m.y);part.rotation.y=-m.angle;unit.add(part);this.box(part,m.id+'_illustrasjon',0,0,m.h/2,m.w,m.d,m.h,m.color).userData.entity='module:'+u.id+':'+m.id;
     if(m.id.startsWith('H')){if(s.coolingMode==='deck'){this.box(part,'Teknisk_dekke_UAVKLART',0,0,-.2,m.w+1,m.d+1,.3,'#b1b4b4');for(const x of [-m.w/2,m.w/2])for(const y of [-m.d/2,m.d/2])this.box(part,'Stotte_UAVKLART',x,y,-s.coolingHeight/2,.3,.3,s.coolingHeight,'#a1a6a8');}if(s.coolingMode==='canopy'){this.box(part,'Halvaapent_overbygg_LUFTSTROM_UAVKLART',0,0,s.coolingHeight+.1,m.w+2,m.d+2,.2,'#d7c1a2');for(const x of [-m.w/2-.5,m.w/2+.5])for(const y of [-m.d/2-.5,m.d/2+.5])this.box(part,'Overbygg_stolpe',x,y,s.coolingHeight/2,.2,.2,s.coolingHeight,'#a7a9a0');}}
     if(m.id.startsWith('H'))for(let k=0;k<4;k++){const fan=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.07,10),this.mat('#465d69'));fan.position.set(-m.w*.34+k*m.w*.225,m.h+.05,0);part.add(fan);}
     if(s.layers.architecture&&['C','P'].includes(m.id[0])){this.box(part,'Arkitektur_takstudie',0,0,5.5,m.w+2,m.d+2,.18,'#d4d9d7');for(let x=-m.w/2;x<m.w/2;x+=.8)this.box(part,'Fallet_lamell',x,-m.d/2-.6,2.7,.11,.3,5.1,'#b49b7e');}
@@ -140,7 +148,7 @@ export class ModelView{
    }
   }
   if(s.layers.technical){
-   const {x,y}=result.energy,z=finishedElevation(x,y,s,t,result)??0;this.box(g,'Trafo_reservasjon',x,y,z+2,7,4,4,'#c7b379');for(const gen of result.generators||[]){const zz=finishedElevation(gen.x,gen.y,s,t,result);if(zz==null)continue;const box=this.box(g,'Aggregat_'+gen.id,gen.x,gen.y,zz+(gen.lift||0)+1.6,10,3,3.2,'#889ca2');box.rotation.y=-gen.angle;box.userData.entity="generator:"+gen.id;box.userData.anchor=gen.anchor;this.text(g,gen.id,gen.x,gen.y,zz+(gen.lift||0)+5,2);this.path(g,'Aggregat_kraftbehov',[[gen.x,gen.y,zz+(gen.lift||0)+1],[x,y,z+1]],'#bd8749',.1,true);}this.text(g,'TRAFO / RESERVEKRAFT',x,y,z+5,2);
+   const {x,y}=result.energy,z=finishedElevation(x,y,s,t,result)??0;if(LEV){const tr=this.litModel(trafoStationModel()).clone(true);tr.name='Trafo_reservasjon';tr.position.set(x,z,y);if(globalThis.FOSSEFALL_TEGNESTIL)tegnModell(tr);g.add(tr);}else this.box(g,'Trafo_reservasjon',x,y,z+2,7,4,4,'#c7b379');for(const gen of result.generators||[]){const zz=finishedElevation(gen.x,gen.y,s,t,result);if(zz==null)continue;let box;if(LEV){box=this.litModel(gensetModel()).clone(true);box.name='Aggregat_'+gen.id;box.position.set(gen.x,zz+(gen.lift||0),gen.y);if(globalThis.FOSSEFALL_TEGNESTIL)tegnModell(box);g.add(box);}else box=this.box(g,'Aggregat_'+gen.id,gen.x,gen.y,zz+(gen.lift||0)+1.6,10,3,3.2,'#889ca2');box.rotation.y=-gen.angle;box.userData.entity="generator:"+gen.id;box.userData.anchor=gen.anchor;this.text(g,gen.id,gen.x,gen.y,zz+(gen.lift||0)+5,2);this.path(g,'Aggregat_kraftbehov',[[gen.x,gen.y,zz+(gen.lift||0)+1],[x,y,z+1]],'#bd8749',.1,true);}this.text(g,'TRAFO / RESERVEKRAFT',x,y,z+5,2);
    for(const u of result.units){const p=transform({x:0,y:-result.d/2-1},u);this.path(g,'Koblingsbehov_ikke_traselost',[[x,y,z+1],[p.x,p.y,u.z+1]],'#ab8240',.08,true);}
   }
   for(const p of s.sketchPolygons){const line=[...p.points,p.points[0]].map(q=>[q.x,q.y,(elevation(q.x,q.y,s,t)??0)+.25]);this.path(g,p.name,line,'#8858a0',.15,true);}
