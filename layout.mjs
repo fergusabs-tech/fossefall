@@ -8,9 +8,12 @@ const ISO={W:2.438,f20:6.058,f45:13.716,HC:2.896};
 export const armadaIT=a=>1.77*(a?.nIT??2)/2;
 // Fast forhold i en Leviathan: 1 GPU : 1 kraft : 1 kjølecontainer : 2 tørrkjølere : ½ trafo (3,15 MVA per 2 GPU).
 export const armadaLinked=nIT=>({nIT,nPW:nIT,nCO:nIT,nDC:2*nIT});
-export function armadaTrafo(a){const n=a?.nIT??2,mva=n<=2?3.15*n/2:3.15;return {count:Math.ceil(armadaIT(a)*1.22/.92/mva-1e-9),mva:Math.round(mva*100)/100};}
+// Trafo og aggregat dimensjoneres av det største av GPU- og kraftdelen (1,77 MW IT per 2 containere, PUE-tillegg 1,22).
+export const armadaLoad=a=>1.77*Math.max(a?.nIT??2,a?.nPW??2)/2*1.22;
+export function armadaTrafo(a){const n=Math.max(a?.nIT??2,a?.nPW??2),mva=n<=2?3.15*n/2:3.15;return {count:Math.ceil(armadaLoad(a)/.92/mva-1e-9),mva:Math.round(mva*100)/100};}
+export const armadaGensets=a=>Math.ceil(armadaLoad(a)/2.2-1e-9);
 export function armadaGeometry(a0){
- const a={...armadaDefaults,...a0},W=ISO.W,L=ISO.f45,ox=1.2,cg=a.coolGap||0,par=a.coolPos==='par';
+ const a={...armadaDefaults,...a0},tr=armadaTrafo(a),tk=Math.sqrt(tr.mva/3.15),tw=2.6*tk,tl=3.6*tk,W=ISO.W,L=ISO.f45,ox=1.2+tl+1.6,cg=a.coolGap||0,par=a.coolPos==='par';
  const order=[...Array(Math.ceil(a.nPW/2)).fill('P'),...Array(a.nIT).fill('C'),...Array(Math.floor(a.nPW/2)).fill('P')],nB=order.length,blockW=nB*W+(nB-1)*a.cGap;
  const FZ=Math.max(13.6,blockW+3.8),cz=FZ/2,zB0=cz-blockW/2,zB1=cz+blockW/2,coolTot=a.nCO*ISO.f20+(a.nCO-1)*.3,cx=ox+L+1.25+cg+W/2,cEnd=par?ox+L:cx+W/2;
  const out=[],cnt={C:0,P:0};
@@ -18,8 +21,10 @@ export function armadaGeometry(a0){
  for(let j=0;j<a.nCO;j++)out.push(['K'+(j?j+1:''),'Kjølecontainer '+(j+1)+' (20 fot)',par?ox+ISO.f20/2:cx,par?zB1+cg+W/2+j*(W+.3):cz-coolTot/2+ISO.f20/2+j*(ISO.f20+.3),par?ISO.f20:W,par?W:ISO.f20,ISO.HC,'#289b99']);
  const N=a.nDC,cols=Math.max(1,Math.min(N,a.chR)),rows=Math.ceil(N/cols),YW=cols*6+(cols-1)*1.2,YD=rows*2.3+(rows-1)*.8,x0=cEnd+a.chD,z0=cz-YD/2;
  for(let i=0;i<N;i++){const r=Math.floor(i/cols),c=i%cols;out.push(['H'+(i+1),'Tørrkjøler '+(i+1),x0+c*7.2+3,z0+r*3.1+1.15,6,2.3,2.5,'#9bb7b9']);}
+ // trafo foran kraftcontainerne (samme rad), slik at GPU-containernes ender er fri for utbytting
+ for(let i=0;i<tr.count;i++)out.push(['T'+(i?i+1:''),'Trafo '+(i+1)+' · '+String(tr.mva).replace('.',',')+' MVA',1.2+tl/2,i?zB1-W/2:zB0+W/2,tl,tw,2.7,'#c9a227']);
  const zMax=par?zB1+cg+a.nCO*(W+.3):Math.max(zB1,cz+coolTot/2),zMin=Math.min(zB0,par?zB0:cz-coolTot/2,z0),length=x0+YW+1.2,width=Math.max(FZ,zMax-zMin+2,YD+2);
- return {length,width,itMW:armadaIT(a),blockW,yard:{n:N,cols,rows,w:YW,d:YD},modules:out.map(([id,name,x,y,w,d,h,color])=>[id,name,x-length/2,y-cz,w,d,h,color])};
+ return {length,width,itMW:armadaIT(a),trafo:tr,gensets:armadaGensets(a),blockW,yard:{n:N,cols,rows,w:YW,d:YD},modules:out.map(([id,name,x,y,w,d,h,color])=>[id,name,x-length/2,y-cz,w,d,h,color])};
 }
 export function applyArmadaCatalog(c,a){if(!a)return c;const g=armadaGeometry(a);c.unit.itMW=Math.round(g.itMW*1e6)/1e6;c.unit.length={value:Math.round(g.length*100)/100,status:'assumed',source:'Armada-sammensetning i Modulverksted 1:1 (skissemål)'};c.unit.width={value:Math.round(g.width*100)/100,status:'assumed',source:'Armada-sammensetning i Modulverksted 1:1 (skissemål)'};c.unit.name='Leviathan · '+a.nIT+' GPU + '+a.nPW+' kraft + '+a.nCO+' kjøle + '+a.nDC+' tørrkjølere';return c;}
 export function moduleLayout(s,c,id){
