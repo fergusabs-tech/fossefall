@@ -22,7 +22,7 @@ export function armadaGeometry(a0){
  const N=a.nDC,cols=Math.max(1,Math.min(N,a.chR)),rows=Math.ceil(N/cols),YW=cols*6+(cols-1)*1.2,YD=rows*2.3+(rows-1)*.8,x0=cEnd+a.chD,z0=cz-YD/2;
  for(let i=0;i<N;i++){const r=Math.floor(i/cols),c=i%cols;out.push(['H'+(i+1),'Tørrkjøler '+(i+1),x0+c*7.2+3,z0+r*3.1+1.15,6,2.3,2.5,'#9bb7b9']);}
  // trafo ved siden av containerblokken i fronten, slik at alle containerendene (GPU og kraft) er fri for utbytting med vogntog
- const tz=i=>i?zB1+.6+tw/2:zB0-.6-tw/2;for(let i=0;i<tr.count;i++)out.push(['T'+(i?i+1:''),'Trafo '+(i+1)+' · '+String(tr.mva).replace('.',',')+' MVA',ox+tl/2,tz(i),tl,tw,2.7,'#c9a227']);
+ const tz=i=>i?FZ+.9+tw/2:-.9-tw/2;for(let i=0;i<tr.count;i++)out.push(['T'+(i?i+1:''),'Trafo '+(i+1)+' · '+String(tr.mva).replace('.',',')+' MVA',ox+tl/2,tz(i),tl,tw,2.7,'#c9a227']);
  const zLo=Math.min(0,...out.map(m=>m[3]-m[5]/2-.5)),zHi=Math.max(FZ,...out.map(m=>m[3]+m[5]/2+.5)),czC=(zLo+zHi)/2,length=x0+YW+1.2,width=Math.max(zHi-zLo,YD+2);
  return {length,width,ox0:length/2,oz0:czC,itMW:armadaIT(a),trafo:tr,gensets:armadaGensets(a),blockW,yard:{n:N,cols,rows,w:YW,d:YD},modules:out.map(([id,name,x,y,w,d,h,color])=>[id,name,x-length/2,y-czC,w,d,h,color])};
 }
