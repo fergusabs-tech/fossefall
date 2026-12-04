@@ -204,6 +204,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;mi
   <div class="row"><button id="bCut" aria-pressed="true">Snitt</button><button id="bDoor" aria-pressed="true">Dører åpne</button><button id="bExp" aria-pressed="false">Eksplodert</button></div>
   <div class="row"><button id="bGrid" aria-pressed="true">Rutenett</button><button id="bShow" aria-pressed="false">Vis alle</button><button id="bRack" aria-pressed="true">Racker inne</button></div>
   <div class="row"><button id="bDim" aria-pressed="false">Mållinjer</button><button id="bSup" aria-pressed="true">Støtteanlegg</button><button id="bReset">Nullstill flytting</button></div>
+  <div class="row"><button id="bGlb" title="Hele den synlige modellen som GLB (meter, Y opp, med teksturer)">Last ned GLB</button><button id="bObj" title="Hele den synlige modellen som OBJ + MTL i én ZIP (meter, Y opp, farger)">Last ned OBJ</button></div>
   <div class="legend">
     <span><i style="background:#30353a"></i>IT</span><span><i style="background:#a39b8c"></i>Kraft</span><span><i style="background:#b7c6cf"></i>Kjøling</span><span><i style="background:#566049"></i>Aggregat</span><span><i style="background:#dfe3df"></i>Bygg/skall</span>
   </div>
@@ -297,6 +298,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 {
 const $=id=>document.getElementById(id);
 const wrap=$('view'), labelsEl=$('labels');
@@ -1649,6 +1651,28 @@ renderer.setAnimationLoop(()=>{
       if(on) an.el.style.transform=`translate(${(v.x*.5+.5)*W}px,${(-v.y*.5+.5)*H}px) translate(-50%,-140%)`;}}
   if(first){first=false;$('msg').remove();}
 });
+// ---- 3D-eksport: det som vises i modellen (enheter, støtteanlegg, tomt) som GLB eller OBJ + MTL i ZIP. Meter, Y opp.
+{const xName=()=>{const L=LAYERS.filter(l=>l.on!==false).map(l=>l.id).join('_')||'modell';return 'Modulaere_datasentre_'+L.replace(/[^A-Za-z0-9_]/g,'_');};
+ const xRoot=()=>{world.updateMatrixWorld(true);const saved=[];world.traverse(o=>{saved.push([o,o.userData]);o.userData=o.userData?.noExport?{noExport:true}:{};});let c;try{c=world.clone(true);}finally{for(const [o,u] of saved)o.userData=u;}c.name=xName();c.userData={units:'metres',upAxis:'Y',source:'Modulære datasentre 3D',status:'Konsept. Mål og grensesnitt er ikke verifisert av leverandør.'};const prune=n=>{for(const ch of [...n.children]){if(!ch.visible||ch.isSprite||ch.type==='GridHelper'||ch.userData?.noExport||ch.isTransformControls)n.remove(ch);else{ch.userData={};prune(ch);}}};prune(c);c.updateMatrixWorld(true);return c;};
+ const dl=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);};
+ const safe=t=>(t||'del').replace(/[^A-Za-z0-9_\-]/g,'_');
+ function toOBJ(root,name){const o=['# '+name+' · Modulære datasentre 3D','# Meter, Y opp. Konsept – ikke leverandørverifisert.','mtllib '+name+'.mtl'],mats=new Map(),v=new V3(),n=new V3(),nm=new THREE.Matrix3();let vo=1,no=1;
+  const mn=m=>{if(!m)return 'standard';const col=m.color?'#'+m.color.getHexString(THREE.SRGBColorSpace):'#cccccc',op=m.transparent?Math.round((m.opacity??1)*100)/100:1,k=col+'_'+op;if(!mats.has(k))mats.set(k,{name:'m'+mats.size+'_'+col.slice(1),col,op});return mats.get(k).name;};
+  const emit=(mesh,mx,label)=>{const g=mesh.geometry,p=g.attributes.position;if(!p)return;const nr=g.attributes.normal,idx=g.index;nm.getNormalMatrix(mx);o.push('o '+safe(label));for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(mx);o.push(`v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`);}
+   if(nr)for(let i=0;i<nr.count;i++){n.fromBufferAttribute(nr,i).applyMatrix3(nm).normalize();o.push(`vn ${n.x.toFixed(3)} ${n.y.toFixed(3)} ${n.z.toFixed(3)}`);}
+   const flip=mx.determinant()<0,ml=Array.isArray(mesh.material)?mesh.material:[mesh.material],gs=g.groups.length?g.groups:[{start:0,count:idx?idx.count:p.count,materialIndex:0}];
+   for(const gr of gs){o.push('usemtl '+mn(ml[gr.materialIndex]||ml[0]));for(let i=gr.start;i<gr.start+gr.count;i+=3){let a=idx?idx.getX(i):i,b=idx?idx.getX(i+1):i+1,c=idx?idx.getX(i+2):i+2;if(flip)[b,c]=[c,b];o.push(nr?`f ${a+vo}//${a+no} ${b+vo}//${b+no} ${c+vo}//${c+no}`:`f ${a+vo} ${b+vo} ${c+vo}`);}}vo+=p.count;if(nr)no+=nr.count;};
+  root.traverse(m=>{if(!m.isMesh||!m.visible)return;if(m.isInstancedMesh){const im=new THREE.Matrix4(),w=new THREE.Matrix4();for(let i=0;i<m.count;i++){m.getMatrixAt(i,im);w.multiplyMatrices(m.matrixWorld,im);emit(m,w,(m.name||'instans')+'_'+i);}}else emit(m,m.matrixWorld,m.name||m.parent?.name||'del');});
+  const mtl=['# Materialer · '+name];for(const m of mats.values()){const h=parseInt(m.col.slice(1),16);mtl.push('newmtl '+m.name,`Kd ${((h>>16&255)/255).toFixed(3)} ${((h>>8&255)/255).toFixed(3)} ${((h&255)/255).toFixed(3)}`,'Ka 0 0 0','Ks 0.05 0.05 0.05',`d ${m.op}`,'illum 2','');}
+  return [o.join('\n'),mtl.join('\n')];}
+ const CRC=(()=>{const t=new Uint32Array(256);for(let k=0;k<256;k++){let c=k;for(let j=0;j<8;j++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[k]=c>>>0;}return t;})(),crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+ function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;for(const [nm0,data] of files){const nb=enc.encode(nm0),db=enc.encode(data),cr=crc(db),h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,cr,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);parts.push(new Uint8Array(h.buffer),nb,db);
+  const cd=new DataView(new ArrayBuffer(46));cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint32(16,cr,true);cd.setUint32(20,db.length,true);cd.setUint32(24,db.length,true);cd.setUint16(28,nb.length,true);cd.setUint32(42,off,true);cen.push(new Uint8Array(cd.buffer),nb);off+=30+nb.length+db.length;}
+  const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'});}
+ const busy=(b,on,t)=>{b.disabled=on;b.textContent=t;};
+ $('bGlb').addEventListener('click',async()=>{const b=$('bGlb');busy(b,true,'Lager GLB …');try{const r=xRoot(),buf=await new GLTFExporter().parseAsync(r,{binary:true,onlyVisible:true,maxTextureSize:1024});dl(r.name+'.glb',new Blob([buf],{type:'model/gltf-binary'}));}catch(e){console.warn(e);b.textContent='GLB feilet';setTimeout(()=>busy(b,false,'Last ned GLB'),2500);return;}busy(b,false,'Last ned GLB');});
+ $('bObj').addEventListener('click',()=>{const b=$('bObj');busy(b,true,'Lager OBJ …');setTimeout(()=>{try{const r=xRoot(),nm0=r.name,[obj,mtl]=toOBJ(r,nm0);dl(nm0+'_obj.zip',zip([[nm0+'.obj',obj],[nm0+'.mtl',mtl],['LESMEG.txt',nm0+'\nModulære datasentre 3D.\nMeter, Y opp. OBJ har farger via MTL (ingen teksturer); bruk GLB for teksturer.\nKonsept – mål og grensesnitt er ikke verifisert av leverandør.\n']]));busy(b,false,'Last ned OBJ');}catch(e){console.warn(e);b.textContent='OBJ feilet';setTimeout(()=>busy(b,false,'Last ned OBJ'),2500);}},30);});}
+
 }
 </script>
 <script>setTimeout(()=>{const m=document.getElementById('msg');if(m)m.textContent='3D-biblioteket lastet ikke. Sjekk nettverket og last siden på nytt.';},12000);</script>

@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import {GLTFExporter} from './vendor/GLTFExporter.js';
 
 const keep=o=>o.visible&&!o.isSprite&&!o.userData?.noExport;
-function pruned(root,name,meta={}){const c=root.clone(true);c.name=name;c.userData={units:'metres',upAxis:'Y',source:'Fossefall Modulverksted · Armada Leviathan (fane 4)',status:'Konsept. Mål og grensesnitt er ikke verifisert av leverandør.',...meta};
- const prune=n=>{for(const ch of [...n.children]){if(!keep(ch))n.remove(ch);else prune(ch);}};prune(c);c.updateMatrixWorld(true);return c;}
+function pruned(root,name,meta={}){const saved=[];root.traverse(o=>{saved.push([o,o.userData]);o.userData=o.userData?.noExport?{noExport:true}:{};});let c;try{c=root.clone(true);}finally{for(const [o,u] of saved)o.userData=u;}c.name=name;c.userData={units:'metres',upAxis:'Y',source:'Fossefall Modulverksted · Armada Leviathan (fane 4)',status:'Konsept. Mål og grensesnitt er ikke verifisert av leverandør.',...meta};
+ const prune=n=>{for(const ch of [...n.children]){if(!keep(ch))n.remove(ch);else{const nx=ch.userData?.noExport;ch.userData=nx?{noExport:true}:{};prune(ch);}}};prune(c);c.updateMatrixWorld(true);return c;}
 
 export async function toGLB(root,name='Fossefall',meta){const c=pruned(root,name,meta);return new GLTFExporter().parseAsync(c,{binary:true,onlyVisible:true,maxTextureSize:1024});}
 
