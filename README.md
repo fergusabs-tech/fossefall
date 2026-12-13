@@ -1,6 +1,6 @@
 # fossefall.git
 
-Fossefall Modulverksted v0.19: fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
+Fossefall Modulverksted v0.20 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
 
 - Åpne appen: `index.html` (GitHub Pages)
 - Alt i én fil: `enkeltfil.html`
@@ -8,6 +8,22 @@ Fossefall Modulverksted v0.19: fra norsk eiendom til modulært AI-datasenter i s
 
 Kart, adresse og matrikkel hentes fra Kartverket/Geonorge i nettleseren. Tidligfaseverktøy, ikke teknisk godkjenning.
 
+
+## Administrasjon og besøk
+
+Under **Ønsket effekt** styrer installert MW IT antall ansatte. Standard er én person per MW IT, avrundet til nærmeste hele person med minst én ansatt. Velg 0 for manuelle driftsfaktorer. Skift og tilstedeværelse påvirker parkeringen. Skisseprogrammet regner med 25 m² per administrativt årsverk, 10 m² per samtidig driftsansatt og 25 m² fellesareal. Besøkssenteret har 50 m² pluss 5 m² per samtidig besøkende. Dette er prosjektantakelser.
+
+Administrasjon og besøk deler et bygg ved et eksternt parkeringsfelt. Søket prøver først feltet tilknyttet kartlagt vei. Det reserverer en gangforbindelse og sjekker plass mot sikring, parkering, veier, teknikk, bygninger og tilgjengelig eiendomsgrense. Manglende plass gir et varsel. Kontroller adkomst, terreng, tilgjengelighet og lokale normer før videre bruk.
+
+## Kapasitet og produsenter
+
+I **Datasenter 1:1 → Produsenter** kan hvert av de 13 produsent- og referansedesignlagene økes eller reduseres separat. Setesdal er beholdt som fast sammenligningsmodell. Visningen gjentar enheter i opprinnelig målestokk. For mer enn fire kopier av de øvrige produsentene og for JCI vises gjentakelser med enkle volumer. Antall lagres i prosjektet. Armada Leviathan styrer selve tomteplanen.
+
+**Sammenlign ved samme IT-behov** bruker installert Armada-kapasitet og runder opp til hele enheter. Produktkildene oppgir [1,77 MW for Leviathan](https://www.armada.ai/product/leviathan), [opptil 3,5 MW for Spark Liquid](https://www.crusoe.ai/resources/newsroom/crusoe-introduces-crusoe-spark-liquid) og [1,12 MW for valgt GADU-konfigurasjon](https://www.gigabyte.com/solutions/gadu). Verdiene er kapasitetsreferanser. Produsentene har ulike grensesnitt, redundans og arealbehov. Andre lag vises med egne enheter som kraft, kjølere og GPU-er. Kildelenker finnes i produsentvisningen.
+
+Hver Leviathan har lokale trafoer. Lastmodellen bruker det største av antall kraft- og GPU-containere multiplisert med 0,885 MW og valgt PUE. Trafobehov regnes med antatt effektfaktor 0,92 og enhetsstørrelse på 3,15 MVA eller halv størrelse for halv enhet. Reserveaggregat har 2,4 MW antatt kapasitet i kompakt utførelse. Hele enheter rundes opp per bygg. Ingen fellestrafo er lagt til. Elektriske verdier er skisseanslag uten prosjektert nettgrensesnitt eller redundansanalyse.
+
+Bygg `enkeltfil.html` med `node build-standalone.mjs` etter endringer i modulene.
 
 ## Terreng og svingradius
 

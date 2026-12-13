@@ -12,7 +12,7 @@ export class EditContext{
  get active(){return this.path.at(-1)||null;}
 }
 const regionCache=new WeakMap();
-function physical(r){const map=new Map();for(const u of r.units){const p=padBox(u);map.set(u.id,rect(p,p.w,p.d));}for(const g of r.generators||[])map.set(g.id,rect(g,10,3));if(r.energy)map.set('energy',rect({...r.energy,angle:0},7,4));return map;}
+function physical(r){const map=new Map();for(const u of r.units){const p=padBox(u);map.set(u.id,rect(p,p.w,p.d));}for(const g of r.generators||[])map.set(g.id,rect(g,10,3));if(r.energy&&!r.energy.anchorOnly)map.set('energy',rect({...r.energy,angle:0},7,4));return map;}
 export function physicalBoundaryWorsened(before,after,site){
  if(!site)return false;let cached=regionCache.get(site);if(cached?.polygons!==site.polygons){cached={polygons:site.polygons,region:prepareRegion(site.polygons)};regionCache.set(site,cached);}
  const cost=ring=>outsideArea(ring,cached.region)+.01*ring.filter(p=>!inPolygons(p,cached.region.local)).reduce((sum,p)=>sum+Math.min(...cached.region.local.flatMap(poly=>poly.flatMap(r=>r.map((q,i)=>segmentDistance(p,q,r[(i+1)%r.length]))))),0);const old=physical(before);for(const [id,ring]of physical(after)){const a=cost(ring),b=old.has(id)?cost(old.get(id)):0;if(a>b+.005)return true;}return false;

@@ -16,22 +16,47 @@ export function roundLoop(points,radius){let p=points.slice();if(distance(p[0],p
  const corners=p.map((v,i)=>{const prev=p[(i+p.length-1)%p.length],next=p[(i+1)%p.length],a=unit(prev,v),b=unit(v,next),theta=Math.acos(Math.max(-1,Math.min(1,dot(a,b)))),t=Math.tan(theta/2),trim=t<.001?0:Math.min(radius*t,distance(prev,v)*.48,distance(v,next)*.48),r=t?trim/t:radius,sign=a.x*b.y-a.y*b.x>0?1:-1,start=add(v,a,-trim),end=add(v,b,trim),center=add(start,{x:-a.y*sign,y:a.x*sign},r);return {start,end,center,r,theta,sign};});
  const line=[],limited=[];for(const c of corners){if(c.theta<.01){line.push(c.start);continue;}const start=Math.atan2(c.start.y-c.center.y,c.start.x-c.center.x),steps=Math.max(2,Math.ceil(c.theta*c.r/1.5));for(let j=0;j<=steps;j++){const a=start+c.sign*c.theta*j/steps;line.push({x:c.center.x+c.r*Math.cos(a),y:c.center.y+c.r*Math.sin(a)});}if(c.r<radius-.15)limited.push({...c.center,radius:c.r});}line.push({...line[0]});return {line,limited,minRadius:Math.min(...corners.filter(c=>c.theta>.02).map(c=>c.r))};
 }
-function nearestStraight(u,road,span,used){let best=null;const sign=signedArea(road)>0?1:-1;for(let i=1;i<road.length;i++){const a=road[i-1],b=road[i],len=distance(a,b);if(len<span+1)continue;const t=unit(a,b),at=Math.max(span/2,Math.min(len-span/2,dot({x:u.x-a.x,y:u.y-a.y},t))),p=add(a,t,at),n={x:sign*t.y,y:-sign*t.x};if(used.some(q=>distance(p,q)<span+1))continue;const d=distance(p,u);if(!best||d<best.distance)best={...p,t,n,distance:d};}return best;}
+// Reserve full straight lengths including tapers. Try other stations when the
+// closest one intersects an existing building, another bay or the parcel edge.
+function reserveBays(road,units,s,site,buildings){
+ const bays=[],span=s.bayLength+2*s.bayTaper,sign=signedArea(road)>0?1:-1;
+ const candidates=[];
+ for(let i=1;i<road.length;i++){
+  const a=road[i-1],b=road[i],length=distance(a,b),t=unit(a,b),n={x:sign*t.y,y:-sign*t.x};
+  const count=Math.floor(length/(span+1));
+  if(count<1)continue;
+  for(let j=0;j<count;j++){
+   const p=add(a,t,length*(j+.5)/count),edge=add(p,n,s.roadWidth/2);
+   const polygon=[add(edge,t,-span/2),add(add(edge,t,-s.bayLength/2),n,s.bayWidth),
+    add(add(edge,t,s.bayLength/2),n,s.bayWidth),add(edge,t,span/2)];
+   if(!insideFootprint(polygon,site)||polygonHit(polygon,buildings))continue;
+   const overlaps=road.some((q,k)=>k&&k!==i&&distance(q,road[k-1])>.01&&
+    segmentDistance(p,road[k-1],q)<span/2+s.bayWidth+s.roadWidth&&
+    ringsIntersect(polygon,rect({x:(q.x+road[k-1].x)/2,y:(q.y+road[k-1].y)/2,angle:Math.atan2(q.y-road[k-1].y,q.x-road[k-1].x)},distance(q,road[k-1]),s.roadWidth-.02)));
+   if(!overlaps)candidates.push({...add(edge,n,s.bayWidth/2),angle:Math.atan2(t.y,t.x),width:s.bayWidth,length:s.bayLength,freeWidth:s.roadWidth,polygon});
+  }
+ }
+ for(const u of units){
+  const pick=candidates.filter(p=>!p.unitId&&!bays.some(b=>ringsIntersect(p.polygon,b.polygon))).sort((a,b)=>distance(a,u)-distance(b,u))[0];
+  if(pick)bays.push(Object.assign(pick,{unitId:u.id,id:'L'+u.id.slice(1)}));
+ }
+ return bays;
+}
 export function roadLogistics(road,units,w,d,s,site,curve){
- const bays=[],span=s.bayLength+2*s.bayTaper,used=[];
- if(s.serviceBays)for(const u of units){const p=nearestStraight(u,road,span,used);if(!p)continue;used.push(p);const edge=add(p,p.n,s.roadWidth/2),verts=[add(edge,p.t,-span/2),add(add(edge,p.t,-s.bayLength/2),p.n,s.bayWidth),add(add(edge,p.t,s.bayLength/2),p.n,s.bayWidth),add(edge,p.t,span/2)],center=add(edge,p.n,s.bayWidth/2);bays.push({...center,id:'L'+u.id.slice(1),unitId:u.id,angle:Math.atan2(p.t.y,p.t.x),width:s.bayWidth,length:s.bayLength,freeWidth:s.roadWidth,polygon:verts});}
+ const buildings=(site?.buildings?.features||[]).flatMap(f=>localPolygons(f.geometry,site.origin));
+ const bays=s.serviceBays?reserveBays(road,units,s,site,buildings):[];
  const active=s.securityType!=='none',berm=s.securityType.includes('erm'),reserve=berm?s.securityWidth:1,offset=s.roadWidth/2+(s.serviceBays?s.bayWidth:0)+s.securityOffset+reserve/2,security=active?offsetLoop(road,offset):[],securityInner=active?offsetLoop(road,offset-reserve/2):[],securityOuter=active?offsetLoop(road,offset+reserve/2):[];
- const buildings=(site?.buildings?.features||[]).flatMap(f=>localPolygons(f.geometry,site.origin));let securityOutside=0,securityBuildingConflicts=0,bayOutside=0,bayConflicts=0;
+ let securityOutside=0,securityBuildingConflicts=0,bayOutside=0,bayConflicts=0;
  if(site&&active){for(const path of [securityInner,securityOuter])securityOutside+=samplePath(path,1).filter(p=>!inPolygons(p,site.polygons)).length;for(let i=1;i<security.length;i++){const band=[securityInner[i-1],securityOuter[i-1],securityOuter[i],securityInner[i]];if(!insideFootprint(band,site))securityOutside++;if(polygonHit(band,buildings))securityBuildingConflicts++;}}
  for(const bay of bays){bay.outside=!insideFootprint(bay.polygon,site);bay.conflict=polygonHit(bay.polygon,buildings)||units.some(u=>ringsIntersect(bay.polygon,rect(u,w+1,d+1,s.clearance)))||bays.some(b=>b!==bay&&ringsIntersect(bay.polygon,b.polygon));if(bay.outside)bayOutside++;if(bay.conflict)bayConflicts++;}
  // User-selected straight-road space: two 2.6 m vehicles and 0.5 m between + 0.5 m each edge.
  const passingRequired=6.7,passingOK=s.roadWidth>=passingRequired,stats={profileIssue:Number(!!curve.profileIssue),securityOutside,securityBuildingConflicts,bayOutside,bayConflicts,bayMissing:s.serviceBays?units.length-bays.length:0,turnConflicts:curve.limited.length,passingConflict:passingOK?0:1};
  return {bays,security,securityInner,securityOuter,reserve,curve,passingOK,passingRequired,stats,notice:'Senterlinjeradius og plassreservasjon er egen modell. Kjørespor med aksler, overheng og tilhenger er ikke verifisert mot SVV-mal.'};
 }
-export function equipmentRoadChecks(l,roads,generators,energy,units,w,d,s){const equipment=[...generators.map(g=>rect(g,10,3,s.clearance)),rect({...energy,angle:0},7,4,s.clearance)],structures=[...equipment,...units.map(u=>rect(u,w+1,d+1,s.clearance))];
+export function equipmentRoadChecks(l,roads,generators,energy,units,w,d,s){const equipment=[...generators.map(g=>rect(g,10,3,s.clearance)),...(energy?[rect({...energy,angle:0},7,4,s.clearance)]:[])],structures=[...equipment,...units.map(u=>rect(u,w+1,d+1,s.clearance))];
  for(const bay of l.bays)if(equipment.some(r=>ringsIntersect(bay.polygon,r))&&!bay.conflict){bay.conflict=true;l.stats.bayConflicts++;}
  l.stats.securityObjectConflicts=0;l.stats.roadEquipmentConflicts=0;
  for(let i=1;i<l.security.length;i++){const band=[l.securityInner[i-1],l.securityOuter[i-1],l.securityOuter[i],l.securityInner[i]];if(structures.some(r=>ringsIntersect(band,r)))l.stats.securityObjectConflicts++;}
  for(const road of roads)for(let i=1;i<road.length;i++){const a=road[i-1],b=road[i],length=distance(a,b);if(length<.01)continue;const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x)},band=rect(center,length,s.roadWidth);if(equipment.some(r=>ringsIntersect(band,r)))l.stats.roadEquipmentConflicts++;const inset=rect(center,length,s.roadWidth-.02);for(const bay of l.bays)if(!bay.conflict&&ringsIntersect(bay.polygon,inset)){bay.conflict=true;l.stats.bayConflicts++;}}
 }
-export function generatorAccess(road,generators,energy,units,w,d,s){const routes=[road],samples=samplePath(road,3),stop=Math.hypot(5+s.clearance,1.5+s.clearance)+s.roadWidth/2+1;for(const gen of generators){let best=null,fallback=null;const obstacles=[rect({...energy,angle:0},7,4,s.clearance),...units.map(u=>rect(u,w+1,d+1,s.clearance)),...generators.filter(g=>g!==gen).map(g=>rect(g,10,3,s.clearance))];for(const p of samples){const length=distance(p,gen);if(length<=stop){best={length,route:null};break;}const t=unit(p,gen),end=add(gen,t,-stop),band=rect({x:(p.x+end.x)/2,y:(p.y+end.y)/2,angle:Math.atan2(t.y,t.x)},length-stop,s.roadWidth),candidate={length,route:[p,end]};if(!fallback||length<fallback.length)fallback=candidate;if(!obstacles.some(r=>ringsIntersect(band,r))&&(!best||length<best.length))best=candidate;}const route=(best||fallback)?.route;if(route)routes.push(route);}return routes;}
+export function generatorAccess(road,generators,energy,units,w,d,s){const routes=[road],samples=samplePath(road,3),stop=Math.hypot(5+s.clearance,1.5+s.clearance)+s.roadWidth/2+1;for(const gen of generators){let best=null;const obstacles=[...(energy?[rect({...energy,angle:0},7,4,s.clearance)]:[]),...units.map(u=>rect(u,w+1,d+1,s.clearance)),...generators.filter(g=>g!==gen).map(g=>rect(g,10,3,s.clearance))];for(const p of samples){const length=distance(p,gen);if(length<=stop+2){best={length,route:null};break;}const t=unit(p,gen),end=add(gen,t,-stop),band=rect({x:(p.x+end.x)/2,y:(p.y+end.y)/2,angle:Math.atan2(t.y,t.x)},length-stop,s.roadWidth),candidate={length,route:[p,end]};if(!obstacles.some(r=>ringsIntersect(band,r))&&(!best||length<best.length))best=candidate;}if(!best){gen.accessMissing=true;continue;}if(best.route)routes.push(best.route);}return routes;}

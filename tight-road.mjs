@@ -86,7 +86,7 @@ export function tightRoad(pads,energy,generators,s){
  const work=roadWorkingValues(s.vehicle,s.turnRadius);
  const half=s.roadWidth/2,band=Math.max(s.clearance,s.civilGrading&&s.foundation==='slab'?s.padWorkOffset:0);
  const boxes=[...pads.map(p=>({...p,padSize:band})),
-  {...energy,y:energy.y+3,w:14,d:16,angle:0,padSize:s.clearance},
+  ...(energy?[{...energy,y:energy.y+3,w:14,d:16,angle:0,padSize:s.clearance}]:[]),
   ...generators.map(g=>({...g,w:10,d:3,padSize:s.clearance}))].map(p=>{
    const u=p.w/2+p.padSize,v=p.d/2+p.padSize;
    return {...p,u,v,cos:Math.cos(p.angle),sin:Math.sin(p.angle),ext:Math.hypot(u,v)};

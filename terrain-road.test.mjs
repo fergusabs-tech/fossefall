@@ -17,7 +17,10 @@ test('Hovedsløyfen trekkes inn uten å kutte servicebeltene',()=>{
  const old=generate({...base,closeRoad:false},c),r=generate(base,c),q=r.logistics.curve;
  console.log('Ryggrad, 4 enheter. Før og etter (m)',pathLength(old.road),pathLength(r.road),q.measured);
  assert.ok(pathLength(r.road)<pathLength(old.road));
- assert.ok(q.measured>=base.roadGap&&q.bends>0);
+ assert.ok(q.measured>=base.roadGap);
+ // The new rectangular layout no longer requires a recess for a central transformer.
+ const recess=tightRoad([0,110].map(x=>({x,y:0,w:25,d:20,angle:0})),null,[],base);
+ assert.ok(recess.bends>0&&recess.measured>=base.roadGap);
  assert.equal(r.stats.roadUnitConflicts+r.stats.roadEquipmentConflicts,0);
  assert.equal(r.stats.turnConflicts,0);
  assert.equal(distance(r.road[0],r.road.at(-1)),0);
@@ -66,4 +69,49 @@ for(let i=0;i<500;i++){
 
  assert.equal(fail,0);
  assert.ok(turns>0);
+});
+test('Lokale trafoer og aggregater følger enhetenes last og PUE',()=>{
+ for(const [nIT,pue,nT] of [[1,1.2,1],[2,1.2,1],[3,1.2,2],[4,1.2,2],[4,2,3]]){
+  const armada={...armadaDefaults,nIT,nPW:nIT,nCO:nIT,nDC:2*nIT};
+  const r=generate({...base,count:2,armada,pue},applyArmadaCatalog(seedCatalog(),armada));
+  assert.equal(r.transformers.length,2*nT);
+  assert.equal(r.energy.anchorOnly,true);
+  assert.equal(r.generators.length,2*Math.ceil(1.77*nIT/2*pue/2.4));
+  assert.equal(new Set(r.transformers.map(t=>t.x+' '+t.y)).size,2*nT);
+ }
+});
+test('Administrasjon, besøk og lommer ved automatisk vei',()=>{
+ for(const pattern of ['spine','row','cluster','arc','circle','courtyard','snake']){
+  const r=generate({...base,pattern},c,null,site),a=r.arrival;
+  assert.ok(a.placed,pattern);
+  assert.equal(a.people,7);
+  assert.equal(a.officeArea+a.visitorArea,a.adminArea);
+  assert.ok(r.parking.banks.some(b=>b.external&&b.id===a.bankId));
+  assert.ok(a.polygon.every(p=>!inRing(p,r.logistics.securityOuter)));
+  assert.equal(r.stats.bayMissing+r.stats.bayConflicts+r.stats.bayOutside,0,pattern);
+  assert.equal(r.logistics.bays.length,4);
+  assert.ok(r.quantities.radiusM>=15-1e-5);
+ }
+});
+test('Uten ytre parkering vises et avvik i stedet for et fiktivt bygg',()=>{
+ const r=generate({...base,securityType:'none'},c);
+ assert.equal(r.stats.arrivalMissing,1);
+ assert.equal(r.arrival.placed,false);
+ assert.ok(!r.feasible);
+});
+test('Elleve enheter i ryggrad med vedlikehold, aggregater og publikumsbygg',()=>{
+ const s={...base,count:11,targetMW:19.47,generatorCount:11};
+ const r=generate(s,c,null,site),z=r.stats;
+ assert.equal(r.transformers.length,11);
+ assert.equal(r.generators.length,11);
+ assert.equal(r.logistics.bays.length,11);
+ assert.equal(z.roadUnitConflicts+z.generatorAccessMissing+z.generatorConflicts+z.roadEquipmentConflicts+z.bayOutside+z.bayConflicts+z.bayMissing,0);
+ assert.equal(r.arrival.people,19);
+ assert.ok(r.arrival.placed);
+ assert.equal(r.arrival.bankId,'E1');
+ for(const driveDirection of ['forward','opposite']){
+  const t=runTracking(r,{...s,driveDirection},site);
+  console.log('11 enheter',driveDirection,t.frames.length,t.summary.conflictFrames);
+  assert.equal(t.summary.conflictFrames,0,JSON.stringify(t.summary));
+ }
 });
