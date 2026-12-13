@@ -9,9 +9,9 @@ export const armadaIT=a=>1.77*(a?.nIT??2)/2;
 // Fast forhold i en Leviathan: 1 GPU : 1 kraft : 1 kjølecontainer : 2 tørrkjølere : ½ trafo (3,15 MVA per 2 GPU).
 export const armadaLinked=nIT=>({nIT,nPW:nIT,nCO:nIT,nDC:2*nIT});
 // Trafo og aggregat dimensjoneres av det største av GPU- og kraftdelen (1,77 MW IT per 2 containere, PUE-tillegg 1,22).
-export const armadaLoad=a=>1.77*Math.max(a?.nIT??2,a?.nPW??2)/2*1.22;
+export const armadaLoad=a=>1.77*Math.max(a?.nIT??2,a?.nPW??2)/2*(a?.designPue??1.22);
 export function armadaTrafo(a){const n=Math.max(a?.nIT??2,a?.nPW??2),mva=n<=2?3.15*n/2:3.15;return {count:Math.ceil(armadaLoad(a)/.92/mva-1e-9),mva:Math.round(mva*100)/100};}
-export const armadaGensets=a=>Math.ceil(armadaLoad(a)/2.2-1e-9);
+export const armadaGensets=a=>Math.ceil(armadaLoad(a)/2.4-1e-9);
 export function armadaGeometry(a0){
  const a={...armadaDefaults,...a0},tr=armadaTrafo(a),tk=Math.sqrt(tr.mva/3.15),tw=2.6*tk,tl=3.6*tk,W=ISO.W,L=ISO.f45,ox=1.2,cg=a.coolGap||0,par=a.coolPos==='par';
  const order=[...Array(Math.ceil(a.nPW/2)).fill('P'),...Array(a.nIT).fill('C'),...Array(Math.floor(a.nPW/2)).fill('P')],nB=order.length,blockW=nB*W+(nB-1)*a.cGap;
@@ -22,7 +22,7 @@ export function armadaGeometry(a0){
  const N=a.nDC,cols=Math.max(1,Math.min(N,a.chR)),rows=Math.ceil(N/cols),YW=cols*6+(cols-1)*1.2,YD=rows*2.3+(rows-1)*.8,x0=cEnd+a.chD,z0=cz-YD/2;
  for(let i=0;i<N;i++){const r=Math.floor(i/cols),c=i%cols;out.push(['H'+(i+1),'Tørrkjøler '+(i+1),x0+c*7.2+3,z0+r*3.1+1.15,6,2.3,2.5,'#9bb7b9']);}
  // trafo ved siden av containerblokken i fronten, slik at alle containerendene (GPU og kraft) er fri for utbytting med vogntog
- const tz=i=>i?FZ+.9+tw/2:-.9-tw/2;for(let i=0;i<tr.count;i++)out.push(['T'+(i?i+1:''),'Trafo '+(i+1)+' · '+String(tr.mva).replace('.',',')+' MVA',ox+tl/2,tz(i),tl,tw,2.7,'#c9a227']);
+ const tz=i=>i%2?FZ+.9+tw/2+Math.floor(i/2)*(tw+1.2):-.9-tw/2-Math.floor(i/2)*(tw+1.2);for(let i=0;i<tr.count;i++)out.push(['T'+(i?i+1:''),'Trafo '+(i+1)+' · '+String(tr.mva).replace('.',',')+' MVA',ox+tl/2,tz(i),tl,tw,2.7,'#c9a227']);
  const zLo=Math.min(0,...out.map(m=>m[3]-m[5]/2-.5)),zHi=Math.max(FZ,...out.map(m=>m[3]+m[5]/2+.5)),czC=(zLo+zHi)/2,length=x0+YW+1.2,width=Math.max(zHi-zLo,YD+2);
  return {length,width,ox0:length/2,oz0:czC,itMW:armadaIT(a),trafo:tr,gensets:armadaGensets(a),blockW,yard:{n:N,cols,rows,w:YW,d:YD},modules:out.map(([id,name,x,y,w,d,h,color])=>[id,name,x-length/2,y-czC,w,d,h,color])};
 }

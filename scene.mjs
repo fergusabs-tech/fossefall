@@ -1,3 +1,4 @@
+import {driftParts,arrivalParts} from './arrival-form.mjs';
 import {plateLabel} from './plate-snap.mjs';
 import {GLTFExporter} from './vendor/GLTFExporter.js';
 import {rect} from './spatial.mjs';
@@ -12,7 +13,7 @@ import {elevation,transform} from './engine.mjs';
 import {inPolygons,localPolygons,toLocal,toGeo} from './geo.mjs';
 import {terrainMap,worldPixel,mapFrame} from './map-texture.mjs';
 import {noiseColor} from './noise.mjs';
-import {allTrees,treeConflict} from './trees.mjs';import {leviathanModel,gensetModel,trafoStationModel} from './leviathan-model.mjs';import {armadaGeometry} from './layout.mjs';import {naturalPoints} from './editor-context.mjs';
+import {allTrees,treeConflict} from './trees.mjs';import {leviathanModel,gensetModel} from './leviathan-model.mjs';import {armadaGeometry} from './layout.mjs';import {naturalPoints} from './editor-context.mjs';
 // V0.18: tegnestil for presentasjonen (samme uttrykk som aksonometriene i designmanualen):
 // hvite volumer, tynne mørke linjer og aksentfargen #5d788f som eneste farge (GPU-containerne).
 const TEGN_LINJE=new THREE.LineBasicMaterial({color:0x282b26,transparent:true,opacity:.55});
@@ -38,7 +39,7 @@ export class ModelView{
   this.group=new THREE.Group();this.scene.add(this.group);this.resize=new ResizeObserver(()=>this.size());this.resize.observe(canvas.parentElement);this.size();
   const rayAt=e=>{const b=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),this.camera);return ray;};
   canvas.addEventListener('pointerdown',e=>{this.pointerStart=[e.clientX,e.clientY];const ray=rayAt(e),hit=this.selectionGroup&&ray.intersectObjects(this.selectionGroup.children,true).find(h=>h.object.userData.handle),body=ray.intersectObjects(this.group.children,true).find(h=>this.isVisible(h.object)&&this.belongsToSelection(h.object));if((hit||body)&&['placement','rotation'].includes(this.editMode)&&!this.gizmoActive){const point=new THREE.Vector3();ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-(this.selected?.z||0)),point);this.dragOffset=this.editMode==='placement'?{x:this.selected.x-point.x,y:this.selected.y-point.z}:{x:0,y:0};this.dragSelection=true;this.dragPoint=null;this.onGestureStart?.();canvas.setPointerCapture(e.pointerId);}});
-  canvas.addEventListener('pointermove',e=>{if(!this.dragSelection)return;const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-(this.selected?.z||0)),point=new THREE.Vector3();if(rayAt(e).ray.intersectPlane(plane,point)){this.dragPoint={x:point.x+(this.dragOffset?.x||0),y:point.z+(this.dragOffset?.y||0)};if(this.handle){this.handle.position.x=point.x;this.handle.position.z=point.z;}if(performance.now()-(this.lastDragPreview||0)>16){this.lastDragPreview=performance.now();this.onSelectedPreview?.(this.dragPoint);}}});
+  canvas.addEventListener('pointermove',e=>{if(!this.dragSelection)return;const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-(this.selected?.z||0)),point=new THREE.Vector3();if(rayAt(e).ray.intersectPlane(plane,point)){this.dragPoint={x:point.x+(this.dragOffset?.x||0),y:point.z+(this.dragOffset?.y||0)};if(this.handle){this.handle.position.x=this.dragPoint.x;this.handle.position.z=this.dragPoint.y;}if(performance.now()-(this.lastDragPreview||0)>16){this.lastDragPreview=performance.now();this.onSelectedPreview?.(this.dragPoint);}}});
   canvas.addEventListener('pointerup',e=>{if(this.dragSelection){this.dragSelection=false;canvas.releasePointerCapture(e.pointerId);const point=this.dragPoint;if(point)this.onSelectedMove?.(point);else this.onGestureCancel?.();this.dragPoint=null;return;}if(!this.onGroundClick||!this.ground||!this.pointerStart||Math.hypot(e.clientX-this.pointerStart[0],e.clientY-this.pointerStart[1])>5)return;const ray=rayAt(e);if(this.editMode==='object-select'){const object=ray.intersectObjects(this.group.children,true).find(hit=>hit.object.userData.entity&&this.isVisible(hit.object));if(object){this.onEntityPick?.(object.object.userData.entity,e.shiftKey);return;}}const hit=ray.intersectObject(this.ground)[0];if(hit)this.onGroundClick({x:hit.point.x,y:hit.point.z});else if(['guide-edit','polygon-edit','drive-draw','placement','rotation','ruler'].includes(this.editMode)){const point=new THREE.Vector3(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),-this.controls.target.y);if(ray.ray.intersectPlane(plane,point))this.onGroundClick({x:point.x,y:point.z});}});
   canvas.addEventListener('dblclick',e=>{if(!['object-select','pan','probe','placement','rotation'].includes(this.editMode))return;const hit=rayAt(e).intersectObjects(this.group.children,true).find(h=>h.object.userData.entity&&this.isVisible(h.object));if(hit){e.preventDefault();this.onEnterEntity?.(hit.object.userData.entity);}});
   canvas.addEventListener('lostpointercapture',()=>{if(this.dragSelection)this.onGestureCancel?.();});
@@ -48,9 +49,9 @@ export class ModelView{
  }
 
  isVisible(object){for(let o=object;o;o=o.parent)if(!o.visible)return false;return true;}
- belongsToSelection(object){const id=this.selected?.entity;if(!id)return false;for(let o=object;o&&o!==this.group;o=o.parent)if(o.userData.entity===id||id.startsWith('plateGroup:')&&o.userData.plateGroup===id.slice(11)||id.startsWith('field:')&&o.userData.fieldId===id.slice(6))return true;return false;}
+ belongsToSelection(object){const id=this.selected?.entity;if(!id)return false;for(let o=object;o&&o!==this.group;o=o.parent)if(o.userData.entity===id||(this.selected?.partner&&o.userData.entity===this.selected.partner.entity)||id.startsWith('plateGroup:')&&o.userData.plateGroup===id.slice(11)||id.startsWith('field:')&&o.userData.fieldId===id.slice(6))return true;return false;}
  entityNodes(entity){const nodes=[];this.group.traverse(o=>{if(o.userData.entity===entity||entity?.startsWith('plateGroup:')&&o.userData.plateGroup===entity.slice(11)||entity?.startsWith('field:')&&o.userData.fieldId===entity.slice(6))nodes.push(o);});return nodes.filter(o=>!nodes.some(n=>n!==o&&n.children.includes(o)));}
- beginPreview(entity){this.group.updateMatrixWorld(true);const nodes=this.entityNodes(entity),anchors=entity.startsWith('plateGroup:')?this.result.units.filter(u=>u.plateGroup===entity.slice(11)).map(u=>u.id):entity.startsWith('field:')?[entity.slice(6),...this.result.units.filter(u=>u.fieldId===entity.slice(6)).map(u=>u.id)]:entity.startsWith('unit:')?[entity.slice(5)]:[];this.group.traverse(o=>{if(anchors.includes(o.userData.anchor))nodes.push(o);});this.previewNodes=nodes.map(o=>({o,matrix:o.matrixWorld.clone(),local:o.matrix.clone()}));}
+ beginPreview(entity){this.group.updateMatrixWorld(true);const nodes=[...this.entityNodes(entity),...(this.selected?.partner?this.entityNodes(this.selected.partner.entity):[])],anchors=entity.startsWith('plateGroup:')?this.result.units.filter(u=>u.plateGroup===entity.slice(11)).map(u=>u.id):entity.startsWith('field:')?[entity.slice(6),...this.result.units.filter(u=>u.fieldId===entity.slice(6)).map(u=>u.id)]:entity.startsWith('unit:')?[entity.slice(5)]:[];this.group.traverse(o=>{if(anchors.includes(o.userData.anchor))nodes.push(o);});this.previewNodes=nodes.map(o=>({o,matrix:o.matrixWorld.clone(),local:o.matrix.clone()}));}
  previewTransform(q,target){if(!this.previewNodes)this.beginPreview(q.entity);const delta=new THREE.Matrix4().makeTranslation(target.x,q.z||0,target.y).multiply(new THREE.Matrix4().makeRotationY(-(target.angle-q.angle))).multiply(new THREE.Matrix4().makeTranslation(-q.x,-(q.z||0),-q.y));for(const {o,matrix}of this.previewNodes){const local=o.parent.matrixWorld.clone().invert().multiply(delta).multiply(matrix);local.decompose(o.position,o.quaternion,o.scale);}this.showSelection({...q,...target},this.editMode);}
  cancelPreview(){this.pointerStart=null;for(const {o,local}of this.previewNodes||[])local.decompose(o.position,o.quaternion,o.scale);this.previewNodes=null;this.dragSelection=false;this.dragPoint=null;}
  saveIsolationCamera(){this.savedCamera={camera:this.camera,position:this.camera.position.clone(),target:this.controls.target.clone(),zoom:this.camera.zoom};}
@@ -75,8 +76,8 @@ export class ModelView{
   this.selectionGroup=new THREE.Group();this.scene.add(this.selectionGroup);this.handle=null;if(!q||!['object-select','placement','rotation'].includes(mode))return;
   const z=q.z??0,w=q.pad?q.envelopeW+1:q.w||q.length||10,d=q.pad?q.envelopeD+1:q.d||q.depth||4,points=rect(q,w,d),ring=[...points,points[0]];
   this.path(this.selectionGroup,'Valgt_objekt',ring.map(p=>[p.x,p.y,z+.4]),'#007f98',.2);
-  if(mode==='object-select')return;const reach=(q.w||10)/2+4,a=q.angle||0,x=mode==='rotation'?q.x+Math.cos(a)*reach:q.x,y=mode==='rotation'?q.y+Math.sin(a)*reach:q.y;
-  const handle=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,8),new THREE.MeshBasicMaterial({color:mode==='rotation'?'#df8d23':'#007f98',depthTest:false}));handle.position.set(x,z+1.3,y);handle.userData.handle=true;handle.renderOrder=100;this.selectionGroup.add(handle);this.handle=handle;
+  if(mode==='object-select')return;const reach=(q.w||q.length||10)/2+4,a=q.angle||0,x=mode==='rotation'?q.x+Math.cos(a)*reach:q.x,y=mode==='rotation'?q.y+Math.sin(a)*reach:q.y;
+  const handle=new THREE.Mesh(new THREE.SphereGeometry(/^(drift|arrival|parking|gate):/.test(q.entity)?2.1:1.2,16,10),new THREE.MeshBasicMaterial({color:mode==='rotation'?'#df8d23':'#007f98',depthTest:false}));handle.position.set(x,z+1.3,y);handle.userData.handle=true;handle.renderOrder=100;this.selectionGroup.add(handle);this.handle=handle;
   this.path(this.selectionGroup,'Redigeringsakse',[[q.x,q.y,z+.5],[x,y,z+.5]],'#007f98',.12,true);
   this.text(this.selectionGroup,mode==='rotation'?'↻':'↔',x,y,z+3,2);
  }
@@ -90,9 +91,20 @@ export class ModelView{
   o.name=name;parent.add(o);return o;
  }
  text(parent,txt,x,y,z,size=3,background=null){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');if(background){ctx.fillStyle=background;ctx.fillRect(0,0,c.width,c.height);}ctx.fillStyle='#263e4d';ctx.font='500 42px Arial';ctx.textAlign='center';const textWidth=ctx.measureText(txt).width;if(textWidth>480)ctx.font='500 '+Math.floor(42*480/textWidth)+'px Arial';ctx.fillText(txt,256,65);const tex=new THREE.CanvasTexture(c);const o=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false}));o.scale.set(size*5.3,size,1);o.position.set(x,z,y);o.name='label_'+txt;parent.add(o);}
- clear(){this.group.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}});this.group.clear();}
+ clear(){
+  const disposed=new Set();
+  const release=item=>{if(item&&!disposed.has(item)){disposed.add(item);item.dispose?.();}};
+  this.group.traverse(o=>{
+   if(o.isInstancedMesh)release(o);
+   release(o.geometry);
+   for(const material of Array.isArray(o.material)?o.material:[o.material]){
+    release(material?.map);release(material);
+   }
+  });
+  this.group.clear();
+ }
  rebuild(result,s,c,t,site=null,noise=null){
-  const revision=this.revision=(this.revision||0)+1;this.previewNodes=null;this.isolationVisibility=null;this.clear();this.result=result;this.state=s;const g=this.group,allBounds=[...result.road,...(result.logistics?.securityOuter||[]),...(result.parking?.banks.flatMap(b=>b.polygon)||[])],B={minX:Math.min(result.bounds.minX,...allBounds.map(p=>p.x)),maxX:Math.max(result.bounds.maxX,...allBounds.map(p=>p.x)),minY:Math.min(result.bounds.minY,...allBounds.map(p=>p.y)),maxY:Math.max(result.bounds.maxY,...allBounds.map(p=>p.y))},pad=35;this.layoutBounds=B;const parcelPoints=site?.polygons?.flatMap(p=>p[0])||[],terrainBounds=parcelPoints.length?{minX:Math.min(B.minX,...parcelPoints.map(p=>p.x)),maxX:Math.max(B.maxX,...parcelPoints.map(p=>p.x)),minY:Math.min(B.minY,...parcelPoints.map(p=>p.y)),maxY:Math.max(B.maxY,...parcelPoints.map(p=>p.y))}:B;
+  const revision=this.revision=(this.revision||0)+1;this.previewNodes=null;this.isolationVisibility=null;this.clear();this.result=result;this.state=s;const g=this.group,allBounds=[...(result.drift?.polygon||[]),...(result.arrival?.polygon||[]),...result.road,...(result.logistics?.securityOuter||[]),...(result.parking?.banks.flatMap(b=>b.polygon)||[])],B={minX:Math.min(result.bounds.minX,...allBounds.map(p=>p.x)),maxX:Math.max(result.bounds.maxX,...allBounds.map(p=>p.x)),minY:Math.min(result.bounds.minY,...allBounds.map(p=>p.y)),maxY:Math.max(result.bounds.maxY,...allBounds.map(p=>p.y))},pad=35;this.layoutBounds=B;const parcelPoints=site?.polygons?.flatMap(p=>p[0])||[],terrainBounds=parcelPoints.length?{minX:Math.min(B.minX,...parcelPoints.map(p=>p.x)),maxX:Math.max(B.maxX,...parcelPoints.map(p=>p.x)),minY:Math.min(B.minY,...parcelPoints.map(p=>p.y)),maxY:Math.max(B.maxY,...parcelPoints.map(p=>p.y))}:B;
   const imported=s.terrain==='import'&&t;const minX=imported?t.origin[0]:noise?Math.min(noise.bounds.minX,terrainBounds.minX-pad):terrainBounds.minX-pad,maxX=imported?t.origin[0]+(t.nx-1)*t.spacing:noise?Math.max(noise.bounds.maxX,terrainBounds.maxX+pad):terrainBounds.maxX+pad,minY=imported?t.origin[1]:noise?Math.min(noise.bounds.minY,terrainBounds.minY-pad):terrainBounds.minY-pad,maxY=imported?t.origin[1]+(t.ny-1)*t.spacing:noise?Math.max(noise.bounds.maxY,terrainBounds.maxY+pad):terrainBounds.maxY+pad;
   const positions=[],colors=[],indices=[],uv=[];const resolution=96,bounds={minX,maxX,minY,maxY},frame=site?mapFrame(site.origin,bounds):null;this.groundBounds=bounds;
   for(let j=0;j<=resolution;j++)for(let i=0;i<=resolution;i++){
@@ -148,8 +160,35 @@ export class ModelView{
    }
   }
   if(s.layers.technical){
-   const {x,y}=result.energy,z=finishedElevation(x,y,s,t,result)??0;if(LEV){const tr=this.litModel(trafoStationModel()).clone(true);tr.name='Trafo_reservasjon';tr.position.set(x,z,y);if(globalThis.FOSSEFALL_TEGNESTIL)tegnModell(tr);g.add(tr);}else this.box(g,'Trafo_reservasjon',x,y,z+2,7,4,4,'#c7b379');for(const gen of result.generators||[]){const zz=finishedElevation(gen.x,gen.y,s,t,result);if(zz==null)continue;let box;if(LEV){box=this.litModel(gensetModel()).clone(true);box.name='Aggregat_'+gen.id;box.position.set(gen.x,zz+(gen.lift||0),gen.y);if(globalThis.FOSSEFALL_TEGNESTIL)tegnModell(box);g.add(box);}else box=this.box(g,'Aggregat_'+gen.id,gen.x,gen.y,zz+(gen.lift||0)+1.6,10,3,3.2,'#889ca2');box.rotation.y=-gen.angle;box.userData.entity="generator:"+gen.id;box.userData.anchor=gen.anchor;this.text(g,gen.id,gen.x,gen.y,zz+(gen.lift||0)+5,2);this.path(g,'Aggregat_kraftbehov',[[gen.x,gen.y,zz+(gen.lift||0)+1],[x,y,z+1]],'#bd8749',.1,true);}this.text(g,'TRAFO / RESERVEKRAFT',x,y,z+5,2);
-   for(const u of result.units){const p=transform({x:0,y:-result.d/2-1},u);this.path(g,'Koblingsbehov_ikke_traselost',[[x,y,z+1],[p.x,p.y,u.z+1]],'#ab8240',.08,true);}
+   for(const gen of result.generators||[]){const zz=finishedElevation(gen.x,gen.y,s,t,result);if(zz==null)continue;let box;if(LEV){box=this.litModel(gensetModel()).clone(true);box.name='Aggregat_'+gen.id;box.position.set(gen.x,zz+(gen.lift||0),gen.y);if(globalThis.FOSSEFALL_TEGNESTIL)tegnModell(box);g.add(box);}else box=this.box(g,'Aggregat_'+gen.id,gen.x,gen.y,zz+(gen.lift||0)+1.6,10,3,3.2,'#889ca2');box.rotation.y=-gen.angle;box.userData.entity="generator:"+gen.id;box.userData.anchor=gen.anchor;this.text(g,gen.id,gen.x,gen.y,zz+(gen.lift||0)+5,2);const tr=result.transformers.find(t=>t.unitId===gen.unitId);
+    if(tr)this.path(g,'Aggregat_til_enhet',[[gen.x,gen.y,zz+(gen.lift||0)+1],[tr.x,tr.y,(result.units.find(u=>u.id===tr.unitId)?.z??zz)+1]],'#bd8749',.08,true);
+   }
+  }
+  if(result.drift){
+   const a=result.drift,building=new THREE.Group();
+   building.name='D1_Driftsbygg_Setesdal';building.userData.entity='drift:D1';
+   building.position.set(a.x,a.z,a.y);building.rotation.y=-a.angle;g.add(building);
+   for(const p of driftParts(a)){
+    let part;
+    if(p.vertices){
+     const geo=new THREE.BufferGeometry();
+     geo.setAttribute('position',new THREE.Float32BufferAttribute(p.vertices,3));geo.computeVertexNormals();
+     part=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:p.color,side:THREE.DoubleSide,roughness:.86}));
+     part.name=p.name;part.castShadow=part.receiveShadow=true;building.add(part);
+    }else part=this.box(building,p.name,p.x,p.y,p.z,p.b,p.l,p.h,p.color);
+    part.userData.entity='drift:D1';
+   }
+   this.text(building,'D1 · DRIFT',0,0,a.h+2,3);
+  }
+  if(result.arrival?.placed){
+   const a=result.arrival,building=new THREE.Group();building.name='Administrasjon_og_besokssenter';building.userData.entity='arrival:ADM';
+   building.position.set(a.x,a.z,a.y);building.rotation.y=-a.angle;g.add(building);
+   for(const p of arrivalParts(a)){
+    const part=this.box(building,p.name,p.x,p.y,p.z,p.b,p.l,p.h,p.color);
+    part.rotation.set(p.tilt,p.yaw||0,0);
+    if(p.name!=='Gangforbindelse')part.userData.entity='arrival:ADM';
+   }
+   this.text(building,'ADM · BESØK',0,0,a.h+2,3);
   }
   for(const p of s.sketchPolygons){const line=[...p.points,p.points[0]].map(q=>[q.x,q.y,(elevation(q.x,q.y,s,t)??0)+.25]);this.path(g,p.name,line,'#8858a0',.15,true);}
   for(const o of clearanceVolumes(result,s,site,p=>elevation(p.x,p.y,s,t)).filter(o=>o.manual)){if(o.bottom==null||o.top==null)continue;const p=o.polygon[0],cx=p.reduce((n,p)=>n+p.x,0)/p.length,cy=p.reduce((n,p)=>n+p.y,0)/p.length,box=this.box(g,o.name,cx,cy,(o.bottom+o.top)/2,Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y),Math.hypot(p[2].x-p[1].x,p[2].y-p[1].y),o.top-o.bottom,'#946b9b');box.rotation.y=-Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x);}

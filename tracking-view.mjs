@@ -4,6 +4,62 @@ import {elevation,finishedElevation} from './engine.mjs';
 import {toGeo} from './geo.mjs';
 import {rect} from './spatial.mjs';
 import {hull} from './roads.mjs';
+// A small independent layer for continuous plan feedback. Detailed drive
+// playback owns a separate layer and can be turned on without duplicating it.
+export class RoadPreview{
+ constructor(model,map){
+  this.group=new THREE.Group();this.group.userData.noExport=true;model.scene.add(this.group);
+  this.map=map.map;this.layer=L.layerGroup();
+ }
+ show(on){
+  this.group.visible=!!on;
+  if(on&&!this.map.hasLayer(this.layer))this.layer.addTo(this.map);
+  if(!on&&this.map.hasLayer(this.layer))this.layer.remove();
+ }
+ clear(){
+  this.layer.clearLayers();
+  for(const o of this.group.children){o.geometry.dispose();o.material.dispose();}
+  this.group.clear();
+ }
+ draw(sim,proposal,s,terrain,site,r){
+  this.clear();
+  const z=p=>finishedElevation(p.x,p.y,s,terrain,r)??elevation(p.x,p.y,s,terrain)??0;
+  const line=(points,color,lift=.47,guide=false)=>{
+   if(points.length<2)return;
+   const geom=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(p.x,z(p)+lift,p.y)));
+   const obj=new THREE.Line(geom,new THREE.LineBasicMaterial({color,transparent:true,opacity:guide?.98:.85,depthWrite:false,depthTest:!guide}));
+   obj.renderOrder=guide?15:8;obj.userData.noExport=true;this.group.add(obj);
+   if(site)L.polyline(points.map(p=>{const [lon,lat]=toGeo(p,site.origin);return [lat,lon];}),{weight:guide?2:1.2,color,opacity:.9,interactive:false}).addTo(this.layer);
+  };
+  if(sim){
+   const frames=sim.frames,n=frames[0].wheels.length;
+   for(const k of new Set([0,1,n-2,n-1])){
+    line(frames.map(f=>f.wheels[k]),k<2?'#007e89':'#184465');
+   }
+   for(const event of sim.events){
+    const first=Math.max(0,event.frame-1),last=Math.min(frames.length,Math.ceil(event.end/sim.step)+2);
+    for(const k of new Set([0,1,n-2,n-1]))line(frames.slice(first,last).map(f=>f.wheels[k]),'#e33323',.55,true);
+   }
+  }
+  if(proposal){
+   const target=proposal.result;
+   if(proposal.compact){
+    const contour=target.road;
+    line(contour,'#117aab',.75,true);
+   }
+   for(const id of proposal.ids){
+    const u=r.units.find(p=>p.id===id),v=proposal.result.units.find(p=>p.id===id);
+    const ring=rect(v,r.w+1,r.d+1),a=Math.atan2(v.y-u.y,v.x-u.x);
+    const tip=t=>({x:v.x-5*Math.cos(a+t),y:v.y-5*Math.sin(a+t)});
+    const major=!proposal.compact||id===proposal.outliers[0];
+    line([...ring,ring[0]],major?'#005cff':'#468cb6',1,true);
+    if(!major)continue;
+    line([u,v,tip(.48),v,tip(-.48)],'#005cff',1,true);
+   }
+  }
+ }
+}
+
 export class TrackingView{
  constructor(model,map){this.model=model;this.map=map;this.static=new THREE.Group();this.moving=new THREE.Group();model.scene.add(this.static,this.moving);this.mapStatic=L.layerGroup().addTo(map.map);this.mapMoving=L.layerGroup().addTo(map.map);}
  disposeGroup(group){group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});group.clear();}

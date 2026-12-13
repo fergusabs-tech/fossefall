@@ -2,9 +2,15 @@ import {rect,polygonHit} from './spatial.mjs';
 import {localPolygons,inPolygons,distance} from './geo.mjs';
 import {prepareRegion,containedPolygon} from './polygon-check.mjs';
 
-export const parkingEditDefaults={parkingEdits:{},gateEdits:{}};
+export const parkingEditDefaults={parkingEdits:{},gateEdits:{},arrivalEdit:null,driftEdit:null};
 export const accessAreas=b=>b.accessPolys||[b.accessPoly];
-export function validateParkingEdits(s){for(const key of ['parkingEdits','gateEdits']){const edits=s[key]??={};if(typeof edits!=='object'||Array.isArray(edits)||Object.keys(edits).length>30)throw Error('Ugyldige parkerings-/portvalg.');for(const[id,e]of Object.entries(edits)){if(!(key==='gateEdits'?/^E\d+$/:/^[EI]\d+$/).test(id)||!e||!['x','y','angle'].every(k=>Number.isFinite(e[k]))||Math.abs(e.x)>10000||Math.abs(e.y)>10000||Math.abs(e.angle)>360)throw Error('Parkeringsfelt/port krever gyldig X, Y og vinkel.');}}}
+export function validateParkingEdits(s){
+ if(s.driftEnabled!=null&&typeof s.driftEnabled!=='boolean')throw Error('Ugyldig valg av driftsbygg.');
+ const b=s.driftEdit;
+ if(b!=null&&(!['x','y','angle'].every(k=>Number.isFinite(b[k]))||Math.abs(b.x)>10000||Math.abs(b.y)>10000||Math.abs(b.angle)>360))throw Error('Ugyldig plassering av driftsbygget.');
+ const a=s.arrivalEdit;
+ if(a!=null&&(!['x','y','angle','depth'].every(k=>Number.isFinite(a[k]))||Math.abs(a.x)>10000||Math.abs(a.y)>10000||Math.abs(a.angle)>360||a.depth<6||a.depth>30||typeof a.bankId!=='string'||!/^E[1-9]\d?$/.test(a.bankId)))throw Error('Ugyldig plassering av administrasjonsbygget.');
+ for(const key of ['parkingEdits','gateEdits']){const edits=s[key]??={};if(typeof edits!=='object'||Array.isArray(edits)||Object.keys(edits).length>30)throw Error('Ugyldige parkerings-/portvalg.');for(const[id,e]of Object.entries(edits)){if(!(key==='gateEdits'?/^E\d+$/:/^[EI]\d+$/).test(id)||!e||!['x','y','angle'].every(k=>Number.isFinite(e[k]))||Math.abs(e.x)>10000||Math.abs(e.y)>10000||Math.abs(e.angle)>360)throw Error('Parkeringsfelt/port krever gyldig X, Y og vinkel.');}}}
 function closest(p,path){let best={distance:Infinity};for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),q={x:a.x+dx*t,y:a.y+dy*t},d=distance(p,q);if(d<best.distance)best={...q,distance:d,angle:Math.atan2(dy,dx)};}return best;}
 export function gateAt(p,r,angle){const q=closest(p,r.logistics.security),a=angle??q.angle;return {x:q.x,y:q.y,angle:a,tangent:q.angle,width:7};}
 export function gateOpening(g){return g.opening||rect(g,g.width+2,12);}
@@ -33,7 +39,7 @@ export function applyParkingEdits(r,s,site){const parking=r.parking;parking.edit
  if(!edited)return parking;
  for(const id of new Set([...Object.keys(s.parkingEdits||{}),...Object.keys(s.gateEdits||{})]))if(!parking.banks.some(b=>b.id===id))parking.editErrors.push(`${id}: manuelt felt finnes ikke i ny organisering. Nullstill overstyringen eller behold forrige struktur.`);
  if(!r.logistics.securityInner.length){parking.editErrors.push('Manuell parkering krever en sikringssone. Tilbakestill parkeringsvalg før sikringen fjernes.');return parking;}
- const parcel=site?prepareRegion(site.polygons):null,inner=prepareRegion([[r.logistics.securityInner]]),outer=[[r.logistics.securityOuter]],obstacles=[...r.units.map(u=>[rect(u,r.w+1,r.d+1,s.clearance)]),[rect({...r.energy,angle:0},16,20)],...r.generators.map(g=>[rect(g,10,3,s.clearance)]),...(site?.buildings?.features||[]).flatMap(f=>localPolygons(f.geometry,site.origin)),...r.logistics.bays.map(b=>[b.polygon])],clip=globalThis.polygonClipping;
+ const parcel=site?prepareRegion(site.polygons):null,inner=prepareRegion([[r.logistics.securityInner]]),outer=[[r.logistics.securityOuter]],obstacles=[...(r.drift?[[rect(r.drift,r.drift.w,r.drift.d,1.2)]]:[]),...r.units.map(u=>[rect(u,r.w+1,r.d+1,s.clearance)]),...(r.energy.anchorOnly?[]:[[rect({...r.energy,angle:0},16,20)]]),...r.generators.map(g=>[rect(g,10,3,s.clearance)]),...(site?.buildings?.features||[]).flatMap(f=>localPolygons(f.geometry,site.origin)),...r.logistics.bays.map(b=>[b.polygon])],clip=globalThis.polygonClipping;
  for(const b of parking.banks){const all=[b.polygon,...accessAreas(b)];if(parcel&&all.some(p=>!containedPolygon(p,parcel)))parking.editErrors.push(`${b.id}: parkeringsfelt eller hele adkomstbredden krysser eiendomsgrensen / et hull i teigen.`);
   if(b.external?polygonHit(b.polygon,outer):!containedPolygon(b.polygon,inner))parking.editErrors.push(`${b.id}: feltet må ligge ${b.external?'utenfor':'innenfor'} sikringssonen.`);
   if(all.some(poly=>obstacles.some(o=>polygonHit(poly,[o]))))parking.editErrors.push(`${b.id}: parkeringsfelt eller adkomst treffer bygg, teknisk utstyr eller betjeningslomme.`);
@@ -44,4 +50,48 @@ export function applyParkingEdits(r,s,site){const parking=r.parking;parking.edit
  }
  for(const g of parking.gates)if(parcel&&!containedPolygon(rect(g,g.width,.5),parcel))parking.editErrors.push(`Port ${g.id} krysser eiendomsgrensen.`);
  parking.editErrors=[...new Set(parking.editErrors)];return parking;
+}
+
+const degrees=r=>r*180/Math.PI;
+const wrap=a=>((a+180)%360+360)%360-180;
+export function entranceObject(r,kind,id){
+ if(kind==='drift')return r.drift||null;
+ if(kind==='arrival')return r.arrival?.placed?r.arrival:null;
+ return (kind==='parking'?r.parking.banks:r.parking.gates).find(b=>b.id===id);
+}
+export function pairedEntrance(r,kind,id){
+ const a=r.arrival;
+ if(!a?.placed)return null;
+ if(kind==='arrival')return r.parking.banks.find(b=>b.id===a.bankId);
+ if(kind==='parking'&&id===a.bankId)return a;
+ return null;
+}
+// Store site coordinates in metres and angles in degrees, just like parking edits.
+export function entranceChange(s,r,kind,id,pose,together=false){
+ const next=structuredClone(s),q=entranceObject(r,kind,id);
+ if(!q||!['x','y','angle'].every(k=>Number.isFinite(pose[k])))throw Error('Oppgi gyldig X, Y og vinkel.');
+ const target={x:pose.x,y:pose.y,angle:wrap(pose.angle)};
+ const write=(type,key,p)=>{
+  if(type==='drift')next.driftEdit={...p};
+  else if(type==='arrival')next.arrivalEdit={...p,depth:r.arrival.d,bankId:r.arrival.bankId||'E1'};
+  else if(type==='gate'){
+   const snap=gateAt(p,r,p.angle*Math.PI/180);
+   next.gateEdits[key]={...p,x:snap.x,y:snap.y};
+  }else next.parkingEdits[key]=p;
+ };
+ write(kind,id,target);
+ const partner=pairedEntrance(r,kind,id);
+ if(together&&partner){
+  const delta=target.angle*Math.PI/180-q.angle,dx=partner.x-q.x,dy=partner.y-q.y;
+  write(kind==='arrival'?'parking':'arrival',partner.id,{
+   x:target.x+dx*Math.cos(delta)-dy*Math.sin(delta),
+   y:target.y+dx*Math.sin(delta)+dy*Math.cos(delta),
+   angle:wrap(degrees(partner.angle)+degrees(delta))
+  });
+ }else if(kind==='parking'&&r.arrival?.placed&&!s.arrivalEdit){
+  const a=r.arrival;
+  write('arrival',null,{x:a.x,y:a.y,angle:degrees(a.angle)});
+ }
+ validateParkingEdits(next);
+ return next;
 }

@@ -90,7 +90,26 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;mi
 #tCount{min-width:70px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
 @media(max-width:700px){.tour{top:58px;bottom:auto}.tour button{padding:6px 8px}.panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:46vh}.hd p{display:none}.lb{font-size:12px}}
 </style>
-</head>
+<style>
+#layDet .scale20{display:grid;grid-column:2/4;grid-template-columns:32px 54px 32px 1fr;gap:4px;align-items:center;margin-bottom:9px}
+#layDet .scale20 button,#layDet .scale20 input{font:inherit;font-size:14px;border:1px solid #bfcfd1;background:white;text-align:center;padding:4px 1px;min-width:0;border-radius:5px;height:32px}
+#layDet .scale20 output{font-size:11px;font-weight:600;text-align:right;color:#164955}
+#layDet .scale20 button:hover{background:#d8efeb}
+#layDet .tag{max-width:102px;white-space:normal}
+#compareMW{display:block;margin:8px 0;color:#164955}
+#match20{width:100%;font-weight:600}
+#siteBar{width:max-content}
+#layDet .scale20 input{width:54px;margin:0;color:#143d50;font-weight:700;appearance:textfield}
+#layDet .scale20 input::-webkit-inner-spin-button{appearance:none}
+.compare20 #tools,.compare20 .hd,.compare20 #tour,.compare20 #flow{display:none!important}
+@media(min-width:701px){.compare20 aside.panel{top:68px;width:min(335px,34vw)}}
+.compare20 #siteBar #sbCompare{background:#164955;color:white}
+.compare20 #layDet .scale20{grid-column:1/-1}
+.compare20 #layDet li{border-bottom:1px solid #d6e0df;margin-bottom:8px}
+.compare20 #layDet .tag{display:none}
+.compare20 #layDet li>button{grid-column:2/-1}
+
+</style></head>
 <body>
 <div id="view"></div>
 <div id="msg">Laster 3D-modell …</div>
@@ -129,8 +148,11 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;mi
 </div>
 <aside class="panel" aria-label="Meny">
   <div class="row two"><button id="mStack" aria-pressed="true">Samme sted</button><button id="mRow" aria-pressed="false">Side om side</button></div>
-  <details id="layDet"><summary>Lag <span id="laySum"></span></summary>
-  <h2>Ferdige enheter med IT, kraft og kjøling</h2>
+  <details id="layDet"><summary>Produsenter og lag <span id="laySum"></span></summary>
+  <b id="compareMW">Armada</b>
+<button id="match20">Sammenlign ved samme IT-behov</button>
+<p class="note">Armada, Crusoe og GADU sammenlignes ved samme IT-behov, avrundet opp til hele enheter. Øvrige lag styres manuelt. Antall endrer antall moduler i skala 1:1. Over fire enheter og i JCI-lag vises gjentakelser som volumer. Kun Armada styrer tomteplanen.</p>
+<h2>Ferdige enheter med IT, kraft og kjøling</h2>
   <ul class="layers" id="layA"></ul>
   <h2>Prefabrikkerte moduler til hele anlegg</h2>
   <ul class="layers" id="layB"></ul>
@@ -148,7 +170,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;mi
     <p class="meta" id="iMeta">Alle modeller står i riktig innbyrdes skala. Hver figur er 1,8 m høy.</p>
     <dl class="sum" id="iSum"></dl>
     <div class="ctl" id="podCtl"></div>
-    <div class="ctl" id="refCtl"><div class="row two"><button id="bSat" aria-pressed="false">Satellittbilde</button><button id="bPlan" aria-pressed="true">Planbilde</button></div></div>
+    <div class="ctl" id="refCtl"><p><b>D1 · Teknisk driftsbygg</b> i blått<br>34,5 × 13,2 m · høyde 7,9 m</p><div class="row two"><button id="bSat" aria-pressed="false">Satellittbilde</button><button id="bPlan" aria-pressed="true">Planbilde</button></div></div>
     <div class="ctl" id="jciCtl"><div class="row two"><button id="jS1" aria-pressed="true">Trinn 1: enfase + tofase</button><button id="jS2" aria-pressed="false">Trinn 2–3: kun tofase</button></div></div>
   </section>
   <div id="editBox" hidden>
@@ -215,11 +237,11 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;mi
       <p class="note">283 enheter gir ca. 500 MW IT med standardoppsettet. Med speilvendt rekke eller midtvei dobles antallet.</p>
       <h4>Sammensetning av én modul</h4>
       <div class="row two"><button id="pArm" aria-pressed="true">Hel Leviathan (2+2+2+4)</button><button id="pSimple" aria-pressed="false">Halv Leviathan (1+1+1+2)</button></div>
-      <button id="bLock" aria-pressed="true" style="width:100%">Fast forhold 1 GPU : 1 kraft : 1 kjøle : 2 tørrkjølere : ½ trafo</button>
+      <button id="bLock" aria-pressed="true" style="width:100%">Fast forhold 1 GPU : 1 kraft : 1 kjøle : 2 tørrkjølere · trafo etter last</button>
       <div class="sl"><label for="sCGap">Sett sammen: avstand mellom containerne (0 = tett)</label><output id="oCGap">0 m</output><input id="sCGap" type="range" min="0" max="6" step="0.1" value="0"></div>
       <div class="sl"><label for="sNIT">GPU-containere (IT, 45 fot)</label><output id="oNIT">2</output><input id="sNIT" type="range" min="1" max="4" step="1" value="2"></div>
       <div class="sl"><label for="sNPW">Kraftcontainere (45 fot)</label><output id="oNPW">2</output><input id="sNPW" type="range" min="1" max="4" step="1" value="2"></div>
-      <div class="sl"><label for="sNCO">Kjølecontainere (20 fot)</label><output id="oNCO">2</output><input id="sNCO" type="range" min="1" max="3" step="1" value="2"></div>
+      <div class="sl"><label for="sNCO">Kjølecontainere (20 fot)</label><output id="oNCO">2</output><input id="sNCO" type="range" min="1" max="4" step="1" value="2"></div>
       <div class="sl"><label for="sNDC">Tørrkjølere per modul</label><output id="oNDC">4</output><input id="sNDC" type="range" min="2" max="12" step="1" value="4"></div>
       <h4>Underlag</h4>
       <div class="row"><button id="fPier" aria-pressed="true">Stålplattform på søyler</button><button id="fSlab" aria-pressed="false">Betongplate</button><button id="fPads" aria-pressed="false">Punktfundament</button></div>
@@ -620,7 +642,7 @@ function buildLeviathan(o){if((o.levels||1)>1)return buildLeviathanStack(o);
       label(Y,`Kjølergård: ${y.N} tørrkjølere for ${n1} ${n1>1?'enheter':'enhet'} (${y.rows} rekker × ${y.cols})`,x0+y.YW/2,3.4,zc);anchors[anchors.length-1].grp=Y;}
     st.total+=y.N;st.yards++;return x0+y.YW;}
   const zLo=Math.min(zB0,par?1e9:cz-coolTot/2),zHi=Math.max(par?zC(nCO-1)+W/2:zB1,par?-1e9:cz+coolTot/2),sx0=ox-sM,sx1=cEnd+sM,sz0=zLo-sM,sz1=zHi+sM;
-  const GS=GEN[genType].unit,nGU=Math.ceil(itU*1.22/GS.gMW);
+  const GS=GEN[genType].unit,nGU=Math.ceil(itU*(o.designPue??1.22)/GS.gMW);
   function row(Rg,primary,rid,K0,K1){let xmax=cEnd;const y1=yardDims(1),xU=cEnd+chD+y1.YW;
     for(let k=K0;k<K1;k++){const U=grp(Rg,0,0,(k-K0)*UZ),odd=k%2===1;
       if(mAlt==='z'&&odd){U.position.z=(k-K0)*UZ+FZ;U.scale.z=-1;}
@@ -891,21 +913,23 @@ const REF={scene:null,loading:false,err:null,info:null,texOk:true};
 // Geometry and JPEG images are decoded here with atob + createImageBitmap, because the artifact host blocks data: and blob: URLs.
 function b64dec(s2){const bin=atob(s2),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
 async function loadRef(){if(REF.scene||REF.loading)return;REF.loading=true;
-  try{if(window.name==='fossefall-embed')throw new Error('Referansen er av i innebygd visning');const r=await fetch('setesdal-ref.json');if(!r.ok)throw new Error('HTTP '+r.status);const J=await r.json();
+  try{let J=window.FOSSEFALL_SETESDAL;
+    if(!J){const r=await fetch('setesdal-ref.json');if(!r.ok)throw new Error('HTTP '+r.status);J=await r.json();}
     const tex=await Promise.all(J.img.map(async s2=>{try{const bm=await createImageBitmap(new Blob([b64dec(s2)],{type:'image/jpeg'}));const t=new THREE.Texture(bm);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;return t;}catch(e){return null;}}));
     const R=new THREE.Group(),mats={};
     for(const m of J.m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b64dec(m.p).buffer),3));
       if(m.u)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(b64dec(m.u).buffer),2));g.computeVertexNormals();
       const mat=m.k==='g'?new THREE.MeshStandardMaterial({map:tex[m.t]||null,color:tex[m.t]?0xffffff:0xbfc4bd,roughness:1,metalness:0}):(mats[m.c]||(mats[m.c]=new THREE.MeshStandardMaterial({color:m.c,roughness:.85,metalness:0,side:THREE.DoubleSide})));
-      const me=new THREE.Mesh(g,mat);me.receiveShadow=true;me.castShadow=m.k!=='g';if(m.k==='g')me.userData.base=m.t>0?'sat':'plan';R.add(me);}
+      const me=new THREE.Mesh(g,mat);if(m===J.m[132]){me.name='D1 · Driftsbygg';me.material=mat.clone();me.material.color.setHex(0x406982);}
+      me.receiveShadow=true;me.castShadow=m.k!=='g';if(m.k==='g')me.userData.base=m.t>0?'sat':'plan';R.add(me);}
     REF.scene=R;REF.info=J.info;REF.texOk=tex.every(Boolean);}
   catch(e){REF.err=String(e&&e.message||e);}
   REF.loading=false;const L=LAYERS.find(l=>l.id==='ref');buildLayer(L);layout();if(focused===L)focus(L);else renderInfo();}
 function buildRef(){const P=new THREE.Group();
   if(!REF.scene){if(!REF.err)loadRef();const ph=box(40,0.05,20,M.slab,P,0,0.025,0);ph.castShadow=false;label(P,REF.err?'Referansen kunne ikke lastes':'Laster referansemodell …',0,2,0);
     if(REF.err)cur.extraInfo='Kunne ikke laste referansen: '+REF.err;return P;}
-  const R=REF.scene.clone(true);R.traverse(o=>{if(o.userData.base)o.visible=o.userData.base==='sat'?showSat:showPlan;});const W=grp(P);W.add(R);mov(cur.movs,W,'ref','Referanse Setesdal');
-  const c=REF.info;cur.extraInfo=`Referansemodellen er lastet fra din GLB-fil i riktig skala (meter), med planbilde og satellittbilde som teksturer (satellittbildet er av som standard, slå det på med knappen over)${REF.texOk?'':' (teksturene kunne ikke dekodes i denne nettleseren, så flatene vises grå)'}. Doble flater er rettet: korridoren hadde tak i samme høyde (4,1 m) som byggene den går inn i, og flere vegger lå i samme plan. ${c.fixed} bygningsvolumer er derfor trukket inn 3 cm per volum (største står urørt). De ${c.tiles} satellittbildene overlappet hverandre på kote 0, og planbildet lå bare 9 mm over dem. Nå ligger planbildet 1 cm under terreng og satellittbildene 6 og 11 cm under, så ingenting flimrer og dine egne lag ligger alltid oppå.${c.dups?` ${c.dups} identiske trekanter er fjernet.`:''} Modellen har ${c.blocks} geometrier, blant dem ${c.nCool} bokser på ca. 2,5 × 1,3 × 3,0 m (antatt tørrkjølere) og ${c.nTr} bokser på ca. 4,9 × 4,8 × 4,0 m (merket trafo i planen). Huk av laget sammen med Leviathan for å legge dem oppå hverandre, og bruk «Flytt og rotér» for å plassere referansen.`;
+  const R=REF.scene.clone(true);R.traverse(o=>{if(o.userData.base)o.visible=o.userData.base==='sat'?showSat:showPlan;});const W=grp(P);W.add(R);mov(cur.movs,W,'ref','Referanse Setesdal');label(W,'D1 · Driftsbygg',66.6,10,-36.9,'name');
+  const c=REF.info;cur.extraInfo=`Driftsbygget D1 er markert i blått. Det måler ca. 34,5 × 13,2 m og er 7,9 m høyt. Referansemodellen er lastet fra din GLB-fil i riktig skala (meter), med planbilde og satellittbilde som teksturer (satellittbildet er av som standard, slå det på med knappen over)${REF.texOk?'':' (teksturene kunne ikke dekodes i denne nettleseren, så flatene vises grå)'}. Doble flater er rettet: korridoren hadde tak i samme høyde (4,1 m) som byggene den går inn i, og flere vegger lå i samme plan. ${c.fixed} bygningsvolumer er derfor trukket inn 3 cm per volum (største står urørt). De ${c.tiles} satellittbildene overlappet hverandre på kote 0, og planbildet lå bare 9 mm over dem. Nå ligger planbildet 1 cm under terreng og satellittbildene 6 og 11 cm under, så ingenting flimrer og dine egne lag ligger alltid oppå.${c.dups?` ${c.dups} identiske trekanter er fjernet.`:''} Modellen har ${c.blocks} geometrier, blant dem ${c.nCool} bokser på ca. 2,5 × 1,3 × 3,0 m (antatt tørrkjølere) og ${c.nTr} bokser på ca. 4,9 × 4,8 × 4,0 m (merket trafo i planen). Huk av laget sammen med Leviathan for å legge dem oppå hverandre, og bruk «Flytt og rotér» for å plassere referansen.`;
   return P;}
 
 /* ---------- site, terrain grading, noise map, trees (Fossefall flow) ---------- */
@@ -977,7 +1001,7 @@ let roadTight=true, genAt='row', genDist=4, genAlong=1, genRot=0, roadPos='front
 const fMVA=v=>String(Math.round(v*100)/100).replace('.',',');
 const fmt0=v=>Math.round(v).toLocaleString('no'), f1=v=>String(Math.round(v*10)/10).replace('.',',');
 const M2={swept:new THREE.MeshBasicMaterial({color:0xe0912b,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide}),fence:new THREE.MeshStandardMaterial({color:0x8d9493,metalness:.5,roughness:.5,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}),road:std(0x3b3f42,0,.95),line:new THREE.MeshBasicMaterial({color:0xf4f4f0}),tank:std(0xd9dcd8,.4,.45),nb:std(0xbfc4c0,.1,.85),bund:std(0x9aa09c,0,.9),conc:std(0xb4b1a9,0,.95),red:new THREE.MeshBasicMaterial({color:0xd9483b})};
-function sizing(L){const c=SUP[L.id],u=c.units?c.units(L.opts||{}):1,lo=L.opts||{},load=(L.id==='leviathan'&&!((lo.levels||1)>1)?1.77*Math.max(lo.nIT??2,lo.nPW??2)/2:(typeof c.it==='function'?c.it(lo):c.it))*1.22,total=load*u,central=genMode==='central';
+function sizing(L){const c=SUP[L.id],u=c.units?c.units(L.opts||{}):1,lo=L.opts||{},load=(L.id==='leviathan'&&!((lo.levels||1)>1)?1.77*Math.max(lo.nIT??2,lo.nPW??2)/2:(typeof c.it==='function'?c.it(lo):c.it))*(lo.designPue??1.22),total=load*u,central=genMode==='central';
   const nI=Math.max((L.opts||{}).nIT??2,(L.opts||{}).nPW??2),trMVA=L.id==='leviathan'&&!(((L.opts||{}).levels||1)>1)&&nI<=2?3.15*nI/2:3.15;
   return {u,load:total,trMVA,trS:Math.sqrt(trMVA/3.15),nT:c.trafo?u*Math.ceil(load/0.92/trMVA-1e-9):0,nG:central?Math.ceil(total/3.2)+1:u*Math.ceil(load/(genType==='compact'?2.4:2.2)),central,...GEN[genType][central?'central':'unit']};}
 // genset packages. Compact = open genset in a tight weather/sound enclosure (enclosure size is my estimate around the published open-set size)
@@ -1163,15 +1187,15 @@ const LAYERS=[
   known:'Hybrid prefabrikkert løsning for 10 til 250 MW og mer. Prefabrikkerte kraft- og kjølemoduler og skids settes inn i et stålskall som Vertiv leverer.',
   assumed:'Hele blokken: hall på 48 × 24 × 7,5 m, fire rackrekker med lukkede varmganger, fire kraftmoduler og seks tørrkjølere.',
   src:[['Vertiv: OneCore','https://www.vertiv.com/en-emea/products-catalog/facilities-enclosures-and-racks/integrated-solutions/vertiv-onecore-prefabricated-hybrid-built-data-center/']]},
- {id:'infra',row:1,name:'InfraPartners',tag:'antatt',mw:'30 MW (Glomfjord)',dims:'ingen mål publisert',build:buildInfra,
+ {id:'infra',row:1,name:'InfraPartners',tag:'antatt',mw:'Glomfjord · prosjekt',dims:'ingen mål publisert',build:buildInfra,
   known:'Prefabrikkerte moduler produsert utenfor byggeplassen. Bygger ut med 30 MW ved siden av Nscales eksisterende anlegg på 30 MW i Glomfjord, med væskekjøling.',
   assumed:'Alt det fysiske: et toetasjes bygg av moduler på 16 × 4 × 4 m, med IT-moduler à 24 racker nede, kraft og kjøling oppe, tørrkjølere på taket og tre kraftmoduler. Bruk Eksplodert for å løfte etasjene fra hverandre.',
   src:[['DCD: Nscale utvider i Glomfjord',DCD+'nscale-to-expand-glomfjord-data-center-in-norway-with-30mw-building']]},
- {id:'pod',row:1,name:'Schneider EcoStruxure Pod',tag:'antatt mål',mw:'≤ 1 MW per pod',dims:'≈ 7,2 × 3,6 × 3,45 m',build:buildPod,
+ {id:'pod',row:1,name:'Schneider EcoStruxure Pod',tag:'antatt mål',mw:'IT-pod',dims:'≈ 7,2 × 3,6 × 3,45 m',build:buildPod,
   known:'Prefabrikkert pod som samler væskekjøling, strømskinne for høy effekt og racker for høy tetthet. Pods opp til 1 MW og mer.',
   assumed:'Geometrien er rekonstruert fra produsentens 3D-visning. Mål og 2 × 12 racker er antatt.',
   src:[['Interfax: Schneider lanserer prefabrikkert Pod','https://en.interfax.com.ua/news/press-release/1082745-amp.html']]},
- {id:'eaton',row:1,name:'Eaton NordicEPOD',tag:'publiserte mål',mw:'1,7–3,1 MW',dims:'17,3 × 3,7 × 3,9 m',build:buildEaton,
+ {id:'eaton',row:1,name:'Eaton NordicEPOD',tag:'publiserte mål',mw:'1,7 MW kraft',dims:'17,3 × 3,7 × 3,9 m',build:buildEaton,
   known:'Typisk kraftmodul er 17,3 × 3,7 × 3,9 m. Den veier 47 tonn under transport og 50 tonn ferdig montert. Den har 2,5 MVA tørrtransformator, 24 kV vakuum-RMU, brannklasse EI60 og slukking med Novec 1230. Modulen leverer kraft og ikke IT.',
   assumed:'Innvendig romdeling, det vil si transformatorrom, RMU, LV-tavle, UPS og batterier, samt plassering av luftrister og kjøleaggregat på taket.',
   src:[['Eaton, Datacenter Forum Oslo 2025 (lysbilder)','https://www.datacenter-forum.com/eaton/the-power-of-a-module-how-power-modules-are-reshaping-data-center-infrastructure/download'],['Eaton: NordicEPOD','https://www.eaton.com/dk/da-dk/catalog/low-voltage-power-distribution-controls-systems/nordic-epod.html']]},
@@ -1190,8 +1214,98 @@ const LAYERS=[
   src:[['Engineering.com: DCBBS Blueprints','https://www.engineering.com/?p=148564']]},
  {id:'ref',row:3,name:'Referanse: Setesdal datasenter',tag:'importert GLB',mw:'referanse',dims:'tomt ca. 177 × 82 m',build:buildRef,
   known:'Din egen referansemodell (setesdal_datasenter_eksempel.glb, eksportert fra SketchUp via SimLab). Tomteplan, satellittbilde, bygningsvolumer, kjølere, trafoer, gjerde og en skalafigur.',
-  assumed:'Ingenting er lagt til. Materialer er forenklet til matt grått der modellen manglet materiale.',src:[['setesdal_datasenter_eksempel.glb (lastet opp av deg)','']]}
+  assumed:'Teknisk driftsbygg er markert i blått. Materialene er ellers forenklet til matt grått der modellen manglet materiale.',src:[['setesdal_datasenter_eksempel.glb (lastet opp av deg)','']]}
 ];
+
+
+// Comparison uses whole physical units at 1:1. Different capacity domains
+// (IT, power, cooling and racks) are never added together.
+const catalog20={
+ leviathan:[1.77,'MW IT','Armada','https://www.armada.ai/product/leviathan'],
+ orion:[10,'MW · referanse','Armada','https://www.armada.ai/blog/armada-orion-10mw-galleon-sovereign-ai-grid'],
+ crusoe:[3.5,'MW IT maks.','Crusoe','https://www.crusoe.ai/resources/newsroom/crusoe-introduces-crusoe-spark-liquid'],
+ kaytus:[3,'MW basis','KAYTUS','https://www.kaytus.com/about/news/27529.html'],
+ gadu:[1.12,'MW IT','Gigabyte','https://www.gigabyte.com/solutions/gadu'],
+ onecore:[10,'MW skisse','Vertiv','https://www.vertiv.com/en-emea/products-catalog/facilities-enclosures-and-racks/integrated-solutions/vertiv-onecore-prefabricated-hybrid-built-data-center/'],
+ infra:[1,'byggstudier','Nscale','https://www.nscale.com/press-releases/nscale-and-infrapartners-announce-partnership-to-build-60mw-ai-data-centre-in-glomfjord-norway'],
+ pod:[1,'poder','Schneider','https://www.se.com/us/en/product-range/371656912-prefabricated-modular-it-pod/'],
+ eaton:[1.7,'MW kraft','Eaton','https://www.eaton.com/content/dam/eaton/products/low-voltage-power-distribution-controls-systems/nordicepod/eaton-nordicepod-1-7-mw-technical-specification-en-us.pdf'],
+ jcicampus:[1,'campus'],jcihall:[1,'hallutsnitt'],jcichill:[131,'kjølere'],
+ dcbbs:[1152,'GPU i skisse','Supermicro','https://www.supermicro.com/en/pressreleases/supermicro-now-shipping-nvidia-vera-rubin-nvl72-racks']
+};
+const qty20=L=>L.id==='leviathan'?SUP.leviathan.units(L.opts||{}):(L.qty20||1);
+const power20=L=>L.id==='leviathan'?SUP.leviathan.it(L.opts||{}):catalog20[L.id]?.[0];
+function updateTotals20(){
+ const ref=LAYERS[0],mw=qty20(ref)*power20(ref);
+ $('compareMW').textContent='Armada · '+mw.toLocaleString('nb-NO',{maximumFractionDigits:3})+' MW IT';
+ for(const l of LAYERS){
+  if(!l.qtyInput)continue;
+  const n=qty20(l),val=n*power20(l);
+  l.qtyInput.value=l.id==='leviathan'?(l.opts?.units||1):n;
+  l.qtyText.textContent=val.toLocaleString('nb-NO',{maximumFractionDigits:3})+' '+catalog20[l.id][1];
+ }
+}
+function repeat20(l){
+ if(!l.g||l.id==='leviathan'||l.id==='ref')return;
+ if(l.repeats){l.repeats.removeFromParent();l.repeats=null;}
+ const n=qty20(l),orig=l.single20||l.box0;
+ l.box0=orig.clone();l.box=localBox(l.g);
+ if(n===1)return;
+ const cols=Math.ceil(Math.sqrt(n)),pitch=orig.getSize(new V3()).add(new V3(8,0,8)),g=new THREE.Group();
+ g.name='Sammenligning_'+l.id;
+ // Heavy cases use volumes for repeats, keeping the original in full detail.
+ const detailed=n<=4&&!['jcichill','jcicampus','jcihall'].includes(l.id);
+ const dim=orig.getSize(new V3()),mid=orig.getCenter(new V3());
+ const geo=detailed?null:new THREE.BoxGeometry(dim.x,dim.y,dim.z);
+ const mat=detailed?null:new THREE.MeshStandardMaterial({color:0x81989b,roughness:.9});
+ for(let i=1;i<n;i++){
+  const dx=(i%cols)*pitch.x,dz=Math.floor(i/cols)*pitch.z;
+  const item=detailed?cloneClean(l.g):new THREE.Mesh(geo,mat);
+  if(detailed){
+   for(const helper of [l.sup,l.terr,l.zones].filter(Boolean).map(x=>l.g.children.indexOf(x)).sort((a,b)=>b-a)){
+    if(helper>=0)item.remove(item.children[helper]);
+   }
+   item.position.set(dx,0,dz);
+  }else item.position.set(mid.x+dx,mid.y,mid.z+dz);
+  item.name=l.id+'_'+(i+1);g.add(item);
+  l.box0.union(orig.clone().translate(new V3(dx,0,dz)));
+ }
+ l.repeats=g;l.g.add(g);l.box=localBox(l.g);
+}
+function share20(){
+ if(parent!==window)parent.postMessage({type:'fossefall-suppliers',counts:Object.fromEntries(LAYERS.filter(l=>l.qtyInput&&l.id!=='leviathan').map(l=>[l.id,qty20(l)]))},'*');
+}
+function quantity20(l,value,hold=false){
+ const n=Math.max(1,Math.min(283,Math.round(Number(value)||1)));
+ if(l.id==='leviathan'){
+  TGT.on=false;l.opts.units=n;$('sUnits').value=n;$('sUnits').dispatchEvent(new Event('input'));buildLayer(l);
+  if(parent!==window)parent.postMessage({type:'fossefall-unit-count',count:n},'*');
+ }else{l.qty20=n;repeat20(l);}
+ if(hold)return;
+ if(mode==='stack')for(const layer of LAYERS)layer.on=layer===l;
+ l.on=true;layout();focus(mode==='row'?null:l);syncList();share20();
+}
+function controls20(l,li){
+ const data=catalog20[l.id];if(!data)return;
+ const row=el('div','');row.className='scale20';const number=el('input','');number.type='number';number.min=1;number.max=283;number.step=1;number.value=1;
+ number.setAttribute('aria-label','Antall '+l.name);
+ number.onchange=()=>quantity20(l,number.value);
+ const ctl=(label,desc,delta)=>{const b=el('button',label);b.type='button';b.setAttribute('aria-label',desc+' '+l.name);b.onclick=()=>quantity20(l,+number.value+delta);return b;};
+ l.qtyInput=number;l.qtyText=el('output','');
+ row.append(ctl('−','Reduser',-1),number,ctl('+','Øk',1),l.qtyText);
+ li.append(row);
+ const url=data[3]||(l.id.startsWith('jci')?'https://www.johnsoncontrols.com/industries/data-centers/reference-designs':null);
+ if(url&&!l.src.some(q=>q[1]===url))l.src.unshift([data[2]||'Johnson Controls · RDG 103',url]);
+}
+$('match20').onclick=()=>{
+ const ref=LAYERS[0],mw=qty20(ref)*power20(ref);
+ for(const l of LAYERS){
+  const valid=['crusoe','gadu'].includes(l.id);
+  l.on=valid||l===ref;
+  if(valid)quantity20(l,Math.ceil(mw/power20(l)-1e-8),true);
+ }
+ setMode('row');focus(null);share20();
+};
 
 /* ---------- build / layout ---------- */
 function dispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
@@ -1204,24 +1318,39 @@ function buildLayer(L){
   L.g=L.build(L.opts); world.add(L.g); applyMovs(L.g,L.movs,L); applyCopies(L,false);
   const nc=(L.opts.copies||[]).length;if(nc&&L.extraInfo)L.extraInfo+=` ${nc} ${nc>1?'kopier':'kopi'} er lagt til med Kopier og Lim inn${(L.opts.copies||[]).some(c=>c.unit)?`, blant dem ${(L.opts.copies||[]).filter(c=>c.unit).length} hele enheter som er med i trafo, aggregat og MW`:''}.`;
   L.sum=L.sum||null;const nm=Object.keys(L.opts.moves||{}).length;if(nm&&L.extraInfo)L.extraInfo+=` ${nm} ${nm>1?'elementer er':'element er'} flyttet eller rotert for hånd. Mållinjer og rør tegnes fra utgangsposisjonen og følger ikke med.`;
-  L.box0=new THREE.Box3().setFromObject(L.g);addSupport(L);
+  L.box0=new THREE.Box3().setFromObject(L.g);L.single20=L.box0.clone();L.repeats=null;addSupport(L);repeat20(L);
   const c=L.box0.getCenter(new V3()); label(L.g,L.name,c.x,L.box0.max.y+1.6,c.z,'name');
   L.g.visible=L.on; applyGlass(); applyCut();
 }
 function layoutRow(){
-  ghosts.clear();for(const l of LAYERS) l.g.visible=l.on;
-  const gap=14; let zBack=-18;
-  for(const row of[0,1,2,3]){const items=LAYERS.filter(l=>l.row===row&&l.on);let x=0,dep=0;
-    for(const l of items){l.g.position.x=x-l.box.min.x;x+=l.box.max.x-l.box.min.x+gap;dep=Math.max(dep,l.box.max.z-l.box.min.z);
-      if(row===0)l.g.position.z=-l.box.min.z;else l.g.position.z=zBack-l.box.max.z;}
-    if(row>0&&items.length)zBack-=dep+24;
-    const w=x-gap; for(const l of items) l.g.position.x-=w/2;}
+ ghosts.clear();for(const l of LAYERS)l.g.visible=l.on;
+ const gap=12;let z=0;
+ for(const row of [0,1,2,3]){
+  const items=LAYERS.filter(l=>l.row===row&&l.on);if(!items.length)continue;
+  let x=0,depth=0;
+  for(const l of items){
+   const b=l.box0;
+   l.g.position.set(x-b.min.x,0,z-b.min.z);
+   x+=b.max.x-b.min.x+gap;depth=Math.max(depth,b.max.z-b.min.z);
+  }
+  for(const l of items)l.g.position.x-=(x-gap)/2;
+  z+=depth+gap;
+ }
 }
 let showSat=false, showPlan=true, lastEx=0, sel=null, selL=null, editOn=false, editPart=false;
 let showDims=false, showCh=true, showGlass=true, showLabels=false, cutOn=true, mode='stack', idx=0, showGhost=false, locked=false;
 const ghosts=new THREE.Group(); scene.add(ghosts);
 const tourList=()=>LAYERS.filter(l=>l.on);
-function layout(){if(mode==='row')layoutRow();else layoutStack();}
+function layout(){
+ const comparing=mode==='row';
+ document.documentElement.classList.toggle('compare20',comparing);
+ for(const l of LAYERS){
+  if(l.terr)l.terr.visible=!comparing;
+  if(l.zones)l.zones.visible=!comparing&&showZones;
+  if(l.sup)l.sup.visible=!comparing&&showSup;
+ }
+ if(comparing)layoutRow();else layoutStack();
+}
 function layoutStack(){for(const c of ghosts.children)c.geometry.dispose();ghosts.clear();
   for(const l of LAYERS){const c=l.box.getCenter(new V3());l.g.position.set(-c.x,0,-c.z);l.g.visible=l.on;
     if(showGhost&&!l.on){const h=new THREE.Box3Helper(l.box.clone().translate(l.g.position),0x7f8a86);h.material.transparent=true;h.material.opacity=0.45;ghosts.add(h);}}
@@ -1246,12 +1375,12 @@ function focus(L){if(sel&&L!==selL)deselect();
     if(L&&!locked)fitTo(L.box0.clone().translate(L.g.position));renderInfo();syncList();return;}
   focused=L;
   if(L){if(!L.on){L.on=true;L.g.visible=true;syncList();layout();}fitTo(L.box0.clone().translate(L.g.position));}
-  else{const b=new THREE.Box3();for(const l of LAYERS) if(l.on) b.union(l.box.clone().translate(l.g.position));if(!b.isEmpty())fitTo(b);}
+  else{const b=new THREE.Box3();for(const l of LAYERS) if(l.on) b.union((mode==='row'?l.box0:l.box).clone().translate(l.g.position));if(!b.isEmpty())fitTo(b);}
   renderInfo(); syncList();
 }
 
 /* ---------- UI ---------- */
-function syncList(){
+function syncList(){updateTotals20();
   for(const l of LAYERS){l.li.classList.toggle('cur',focused===l);l.cb.checked=l.on;}
   const nOn=LAYERS.filter(l=>l.on).length;$('laySum').textContent=`${focused?focused.name:'Oversikt'} · ${nOn} av ${LAYERS.length} vist`;
 }
@@ -1259,9 +1388,9 @@ for(const l of LAYERS){
   const li=document.createElement('li'), cb=document.createElement('input'), b=document.createElement('button'), t=document.createElement('span');
   cb.type='checkbox'; cb.checked=l.on=true; cb.setAttribute('aria-label','Vis '+l.name);
   b.textContent=l.name; t.className='tag'; t.textContent=l.mw;
-  cb.addEventListener('change',()=>{l.on=cb.checked;l.g.visible=l.on;layout();if(focused===l&&!l.on)focus(null);});
+  cb.addEventListener('change',()=>{l.on=cb.checked;l.g.visible=l.on;layout();if(mode==='row')focus(null);else if(focused===l&&!l.on)focus(null);else syncList();});
   b.addEventListener('click',()=>{if(mode==='stack'){for(const x of LAYERS)x.on=x===l;}focus(l);});
-  li.append(cb,b,t); (l.row===0?$('layA'):l.row===1?$('layB'):l.row===2?$('layC'):$('layD')).appendChild(li); l.li=li; l.cb=cb;
+  li.append(cb,b,t);controls20(l,li); (l.row===0?$('layA'):l.row===1?$('layB'):l.row===2?$('layC'):$('layD')).appendChild(li); l.li=li; l.cb=cb;
 }
 function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
 function renderInfo(){if(typeof renderFlow==='function'&&focused&&focused.id==='leviathan')try{renderFlow();}catch(_){}
@@ -1322,7 +1451,7 @@ for(const [id,out,unit,fn] of[['sTrD','oTrD',' m',v=>trafoDist=v],['sTrG','oTrG'
 const sD=$('sDist'),sS=$('sStack');
 function supNote(){$('oDist').textContent=sD.value+' m';$('oStack').textContent=String(sS.value).replace('.',',')+' m';
   $('distNote').textContent=+sD.value<8?'Under 8 m: brannvegg REI 120 kreves (TEK17 § 11-6), vises i modellen.':'8 m eller mer: ingen brannvegg nødvendig etter preakseptert ytelse.';}
-function applySup(){supDist=+sD.value;stackH=+sS.value;for(const l of LAYERS)if(SUP[l.id]){if(genAt==='unit'&&l.id==='leviathan')buildLayer(l);else addSupport(l);}layout();renderInfo();}
+function applySup(){supDist=+sD.value;stackH=+sS.value;for(const l of LAYERS)if(SUP[l.id]){if(genAt==='unit'&&l.id==='leviathan')buildLayer(l);else{l.repeats?.removeFromParent();l.box0=l.single20.clone();addSupport(l);repeat20(l);}}layout();renderInfo();}
 for(const e of[sD,sS]){e.addEventListener('input',supNote);e.addEventListener('change',applySup);}
 toggle('bSup',on=>{showSup=on;for(const l of LAYERS)if(l.sup)l.sup.visible=on;});
 toggle('bZone',on=>{showZones=on;for(const l of LAYERS)if(l.zones)l.zones.visible=on;});
@@ -1539,6 +1668,14 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
   const bl0=buildLayer;buildLayer=function(L,...a){const r=bl0(L,...a);if(L&&L.id==='leviathan')send();return r;};
   {const L=LEV();TGT.on=false;L.opts.units=1;$('sUnits').value=1;$('sUnits').dispatchEvent(new Event('input'));}
   addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data;if(!d||d.type!=='fossefall-armada-set'||!d.opts)return;const L=LEV(),o=L.opts;let ch=false;if(d.units)lastUnits=Math.max(1,Math.min(283,d.units|0));
+    if(V3M==='shop'&&o.units!==lastUnits){o.units=lastUnits;$('sUnits').value=lastUnits;ch=true;}
+    if(o.designPue!==d.opts.designPue){o.designPue=d.opts.designPue;ch=true;}
+    if(d.suppliers)for(const l of LAYERS){
+     if(l.id==='leviathan'||!l.qtyInput)continue;
+     const count=d.suppliers[l.id]||1;
+     if(count!==qty20(l))quantity20(l,count,true);
+    }
+    updateTotals20();
     for(const k of KEYS){const v=d.opts[k];if(v==null)continue;if(o[k]!==v){o[k]=v;ch=true;}if(SL[k]){const el=$(SL[k]);if(el){el.value=v;el.dispatchEvent(new Event('input'));}}}
     $('bLock')?.setAttribute('aria-pressed',o.lock!==false);for(const [id,m] of[['fPier','pier'],['fSlab','slab'],['fPads','pads']])$(id).setAttribute('aria-pressed',o.found===m);$('cEnd').setAttribute('aria-pressed',o.coolPos!=='par');$('cPar').setAttribute('aria-pressed',o.coolPos==='par');
     for(const [id,p] of[['pArm',{nIT:2,nPW:2,nCO:2,nDC:4,cGap:0}],['pSimple',{nIT:1,nPW:1,nCO:1,nDC:2,cGap:1.2}]])$(id).setAttribute('aria-pressed',Object.entries(p).every(([k,v])=>o[k]===v));
@@ -1547,30 +1684,63 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
   // ---- Tomta og strukturen fra Modulverksted, med detaljerte 1:1-enheter og flytt/roter-verktøy.
   const SITE={g:null,data:null,on:false,tmpl:null,tmplKey:''},tc2=new TransformControls(camera,renderer.domElement);tc2.setSize(1.15);tc2.showY=false;tc2.setTranslationSnap(0.5);tc2.setRotationSnap(Math.PI/36);scene.add(tc2);
   tc2.addEventListener('dragging-changed',e=>{controls.enabled=!e.value;if(!e.value&&tc2.object){const o=tc2.object;parent.postMessage({type:'fossefall-unit-pose',id:o.userData.uid,x:o.position.x,y:o.position.z,angle:-o.rotation.y},'*');}});
-  const bar=document.createElement('div');bar.id='siteBar';bar.innerHTML='<button id="sbSite" aria-pressed="true">Hele anlegget på tomta</button><button id="sbUnit" aria-pressed="false">Nærbilde av enhet</button><button id="sbShop" aria-pressed="false">Verkstedet · alle spaker</button><span class="sbsep"></span><button id="sbMove" aria-pressed="true">Flytt</button><button id="sbRot" aria-pressed="false">Roter</button><span class="sbsep"></span><button id="sbSwap">▶ Bytt ut enhet</button><button id="sbPaths" aria-pressed="false">Utbyttingskurver</button><span id="sbHint">Trykk på en enhet for å flytte den</span>';document.body.append(bar);
+  const bar=document.createElement('div');bar.id='siteBar';bar.innerHTML='<button id="sbSite" aria-pressed="true">Hele anlegget på tomta</button><button id="sbUnit" aria-pressed="false">Nærbilde av enhet</button><button id="sbShop" aria-pressed="false">Verksted</button><button id="sbCompare">Produsenter</button><span class="sbsep"></span><button id="sbMove" aria-pressed="true">Flytt</button><button id="sbRot" aria-pressed="false">Roter</button><span class="sbsep"></span><button id="sbSwap">▶ Bytt ut enhet</button><button id="sbPaths" aria-pressed="false">Utbyttingskurver</button><span id="sbHint">Trykk på en enhet for å flytte den</span>';document.body.append(bar);
   const bst=document.createElement('style');bst.textContent='#siteBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;align-items:center;background:#fffffff0;border:1px solid #cfd8dc;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px #0002;font:13px system-ui,sans-serif;flex-wrap:wrap;justify-content:center;max-width:96vw}#siteBar button{border:1px solid #cfd8dc;background:#fff;border-radius:7px;padding:6px 10px;cursor:pointer;font:inherit}#siteBar button[aria-pressed=true]{background:#1f3a48;color:#fff;border-color:#1f3a48}#siteBar .sbsep{width:1px;height:20px;background:#cfd8dc}#sbHint{color:#5b6b74}.site-on #tools,.site-on #tour,.site-on #selBar,.site-on #editBox{display:none!important}@media(max-width:640px){#siteBar{top:6px;padding:4px 6px;gap:4px;font-size:12px}#siteBar button{padding:5px 8px}#sbHint{display:none}.site-on aside.panel{max-height:36vh!important;overflow:auto!important}}';document.head.append(bst);
   const pr=(id,on)=>$(id).setAttribute('aria-pressed',on);
   function template(){const o={...LEV().opts,units:1,levels:1,mirrorRow:false,mirrorAlt:'none',copies:[]},key=JSON.stringify(o);if(SITE.tmpl&&SITE.tmplKey===key)return SITE.tmpl;const T={id:'leviathan',opts:o,skins:[],cut:[],doors:[],lifts:[],dimGroups:[],movs:[],feeds:[],racks:[],chYard:null,coolN:0},keep=cur;cur=T;let g;try{g=buildLeviathan(o);}finally{cur=keep;}
     for(let i=anchors.length-1;i>=0;i--)if(anchors[i].layer===T||anchors[i].layer==null&&anchors[i].grp&&!anchors[i].grp.parent){anchors[i].el.remove();anchors.splice(i,1);}for(const d of T.dimGroups)d.visible=false;
-    {const n=Math.max(o.nIT??2,o.nPW??2),mva=n<=2?3.15*n/2:3.15,cnt=Math.ceil(1.77*n/2*1.22/.92/mva-1e-9),k=Math.sqrt(mva/3.15),tl=3.6*k,tw=2.6*k,W=ISO.W,cg=o.cGap||0,nB=(o.nIT??2)+(o.nPW??2),bw=nB*W+(nB-1)*cg,FZ=Math.max(13.6,bw+3.8),z0=FZ/2-bw/2,z1=FZ/2+bw/2,TG=new THREE.Group();TG.name='Trafo';g.add(TG);for(let i=0;i<cnt;i++){const zz=i?FZ+.9+tw/2:-.9-tw/2,xx=1.2+tl/2;box(tl+1.2,0.3,tw+1.0,M.slab||M.frame,TG,xx+0.4,0.15,zz);box(tl,2.7,tw,M.power,TG,xx,0.3+1.35,zz);box(1.2,2.2,1.0,M.panelBody,TG,xx+tl/2+0.8,1.4,zz);}SITE.trafo={cnt,mva};}
+    {const n=Math.max(o.nIT??2,o.nPW??2),mva=n<=2?3.15*n/2:3.15,cnt=Math.ceil(1.77*n/2*(o.designPue??1.22)/.92/mva-1e-9),k=Math.sqrt(mva/3.15),tl=3.6*k,tw=2.6*k,W=ISO.W,cg=o.cGap||0,nB=(o.nIT??2)+(o.nPW??2),bw=nB*W+(nB-1)*cg,FZ=Math.max(13.6,bw+3.8),z0=FZ/2-bw/2,z1=FZ/2+bw/2,TG=new THREE.Group();TG.name='Trafo';g.add(TG);for(let i=0;i<cnt;i++){const zz=i%2?FZ+.9+tw/2+Math.floor(i/2)*(tw+1.2):-.9-tw/2-Math.floor(i/2)*(tw+1.2),xx=1.2+tl/2;box(tl+1.2,0.3,tw+1.0,M.slab||M.frame,TG,xx+0.4,0.15,zz);box(tl,2.7,tw,M.power,TG,xx,0.3+1.35,zz);box(1.2,2.2,1.0,M.panelBody,TG,xx+tl/2+0.8,1.4,zz);}SITE.trafo={cnt,mva};}
     g.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(g),c=bb.getCenter(new V3()),h=new THREE.Group();g.position.set(-c.x,0,-c.z);h.add(g);SITE.tmpl=h;SITE.tmplC=c.clone();SITE.tmplKey=key;return h;}
   function ribbon(grp,pts,w,col,lift=0.08){if(pts.length<2)return;const pos=[],idx=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,nx=-dy/l*w/2,ny=dx/l*w/2,z=(pts[i].z??0)+lift;pos.push(pts[i].x+nx,z,pts[i].y+ny,pts[i].x-nx,z,pts[i].y-ny);if(i){const k=(i-1)*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:col,roughness:.95,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));m.receiveShadow=true;grp.add(m);}
   function buildSite(){const d=SITE.data;if(!d)return;if(SITE.g){tc2.detach();world.remove(SITE.g);dispose(SITE.g);}const G=new THREE.Group();G.name='Tomt og anlegg';
     const T=d.ground;if(T){const n=T.n,pos=[],col=[],idx=[],c0=new THREE.Color('#c9d3c4'),cw=new THREE.Color('#ffffff'),cp0=new THREE.Color('#e9e6dc'),cp1=new THREE.Color('#edeae1'),cf=new THREE.Color('#d6b98e'),cc=new THREE.Color('#bf9c84'),cg=new THREE.Color('#aab8a2');for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const k=j*(n+1)+i,z=T.z[k],o=T.o[k];pos.push(T.minX+(T.maxX-T.minX)*i/n,z??0,T.minY+(T.maxY-T.minY)*j/n);const dz=z==null||o==null?0:z-o,cl=Math.abs(dz)>.15?(dz>0?cf:cc):d.mapKey?cw:TEGN.on?((i+j)%2?cp0:cp1):((i+j)%2?c0:cg);col.push(cl.r,cl.g,cl.b);}
       for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,e=c+1;if([a,b,c,e].some(q=>T.z[q]==null))continue;idx.push(a,c,b,b,c,e);}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));m.receiveShadow=true;G.add(m);SITE.terrain=m;}
     for(const r of d.roads||[])ribbon(G,r,d.roadWidth||7,'#8d989c');if(d.security?.length>1)ribbon(G,d.security,.35,'#5f7247',.6);if(d.parcel)for(const ring of d.parcel)ribbon(G,ring,.6,'#b9802c',.25);
+    const groundPoly=(pts,color,dy=.14)=>{
+     if(!pts?.length||pts.some(p=>p.z==null))return;
+     const geo=new THREE.BufferGeometry();
+     geo.setAttribute('position',new THREE.Float32BufferAttribute(pts.flatMap(p=>[p.x,p.z+dy,p.y]),3));
+     geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+     G.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide})));
+    };
+    for(const p of d.bays||[])groundPoly(p.pts,p.conflict?'#ac574f':'#97a4aa');
+    for(const p of d.parking||[]){
+      groundPoly(p.pts,'#afb5b2');ribbon(G,p.access,6,'#929fa3',.12);
+      for(const line of p.lines)ribbon(G,line,.10,'#ffffff',.18);
+    }
+    for(const gen of d.generators||[]){
+     const item=new THREE.Group();item.name='Aggregat_'+gen.id;
+     item.position.set(gen.x,gen.z+(gen.lift||0),gen.y);item.rotation.y=-gen.angle;
+     box(7.6,3.4,3,M.olive,item,0,1.7,0);box(7.8,.15,3.2,M.frame,item,0,3.4,0);G.add(item);
+    }
+    if(d.drift){
+     const a=d.drift,h=new THREE.Group();h.name='D1_Driftsbygg_Setesdal';h.position.set(a.x,a.z,a.y);h.rotation.y=-a.angle;
+     for(const p of a.parts){
+      const mat=new THREE.MeshStandardMaterial({color:p.color,side:THREE.DoubleSide});
+      if(p.vertices){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p.vertices,3));geo.computeVertexNormals();const shell=new THREE.Mesh(geo,mat);shell.name=p.name;shell.castShadow=true;h.add(shell);}
+      else box(p.b,p.h,p.l,mat,h,p.x,p.z,p.y);
+     }
+     G.add(h);
+    }
+    if(d.arrival){
+     const a=d.arrival,h=new THREE.Group();h.name='Administrasjon og besøk';h.position.set(a.x,a.z,a.y);h.rotation.y=-a.angle;
+     for(const p of a.parts){const part=box(p.b,p.h,p.l,new THREE.MeshStandardMaterial({color:p.color}),h,p.x,p.z,p.y);part.rotation.set(p.tilt,p.yaw||0,0);}
+     G.add(h);
+    }
     const detailed=d.units.length<=40,t=detailed?template():null;
     for(const u of d.units){let h;if(t)h=cloneClean(t);else{h=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(d.w,3,d.d),new THREE.MeshStandardMaterial({color:'#6f8796'}));b.position.y=1.5;b.castShadow=true;h.add(b);}h.position.set(u.x,u.base??0,u.y);h.rotation.y=-u.angle;h.userData.uid=u.id;h.userData.siteUnit=true;G.add(h);}
     SITE.g=G;world.add(G);G.visible=SITE.on;edgePass(G);if(SWAP.paths){SWAP.pathG=null;togglePaths(true);}}
-  function fitSite(){if(!SITE.g)return;SITE.g.updateMatrixWorld(true);const bb=new THREE.Box3();for(const c of SITE.g.children)if(c.userData.siteUnit)bb.expandByObject(c);if(!bb.isEmpty()){bb.expandByScalar(25);fitTo(bb);}}
+  function fitSite(){if(!SITE.g)return;SITE.g.updateMatrixWorld(true);const bb=new THREE.Box3();for(const c of SITE.g.children)if(c.userData.siteUnit||c.name==='Administrasjon og besøk')bb.expandByObject(c);if(!bb.isEmpty()){bb.expandByScalar(25);fitTo(bb);}}
   let V3M='site',lastUnits=1;
   function siteMode(on){view3(on?'site':'unit');}
   function unitBox(){const o=tc2.object||SITE.g?.children.find(c=>c.userData.siteUnit);if(!o)return null;o.updateMatrixWorld(true);return new THREE.Box3().setFromObject(o).expandByScalar(10);}
-  function view3(m){const has=!!SITE.data;if(!has&&m!=='shop')m='unit';V3M=m;SITE.on=has&&m!=='shop';const de=document.documentElement;de.classList.toggle('site-on',SITE.on);de.classList.toggle('embed-lite',m!=='shop');pr('sbSite',m==='site');pr('sbUnit',m==='unit');pr('sbShop',m==='shop');$('sbMove').hidden=$('sbRot').hidden=$('sbHint').hidden=$('sbSwap').hidden=$('sbPaths').hidden=!SITE.on;
+  function view3(m){const has=!!SITE.data;if(!has&&m!=='shop')m='unit';parent.postMessage({type:'fossefall-compare',active:false},'*');if(mode==='row'){mode='stack';for(const l of LAYERS)l.on=l.id==='leviathan';setMode('stack');}V3M=m;SITE.on=has&&m!=='shop';const de=document.documentElement;de.classList.toggle('site-on',SITE.on);de.classList.toggle('embed-lite',m!=='shop');pr('sbSite',m==='site');pr('sbUnit',m==='unit');pr('sbShop',m==='shop');$('sbMove').hidden=$('sbRot').hidden=$('sbHint').hidden=$('sbSwap').hidden=$('sbPaths').hidden=!SITE.on;
     const L=LEV(),want=m==='shop'?lastUnits:1;if((L.opts.units||1)!==want){L.opts.units=want;$('sUnits').value=want;$('sUnits').dispatchEvent(new Event('input'));buildLayer(L);}
     for(const l of LAYERS)if(l.g)l.g.visible=SITE.on?false:l.on;if(SITE.g)SITE.g.visible=SITE.on;if(!SITE.on)tc2.detach();
     if(SITE.on){if(m==='unit'){const b=unitBox();if(b)fitTo(b);else fitSite();}else fitSite();}else{layout();focus(L);}}
   $('sbShop').onclick=()=>view3('shop');
+  $('sbCompare').onclick=()=>{view3('shop');parent.postMessage({type:'fossefall-compare',active:true},'*');$('layDet').open=true;setMode('row');$('layDet').scrollIntoView({block:'start'});};
+  $('sUnits').addEventListener('change',()=>{if(V3M==='shop')parent.postMessage({type:'fossefall-unit-count',count:+$('sUnits').value},'*');});
   $('sbSite').onclick=()=>view3('site');$('sbUnit').onclick=()=>view3('unit');
   $('sbMove').onclick=()=>{tc2.setMode('translate');tc2.showX=tc2.showZ=true;tc2.showY=false;pr('sbMove',true);pr('sbRot',false);};$('sbRot').onclick=()=>{tc2.setMode('rotate');tc2.showX=tc2.showZ=false;tc2.showY=true;pr('sbMove',false);pr('sbRot',true);};
   const ray2=new THREE.Raycaster(),nd2=new THREE.Vector2();let down2=null;
@@ -1589,7 +1759,7 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
   const SWAP={busy:false,paths:true,pathG:null};
   function gAt(x,z){const T=SITE.data?.ground;if(!T)return 0;const n=T.n,fx=(x-T.minX)/(T.maxX-T.minX)*n,fz=(z-T.minY)/(T.maxY-T.minY)*n,i=Math.max(0,Math.min(n-1,Math.floor(fx))),j=Math.max(0,Math.min(n-1,Math.floor(fz))),tx=Math.min(1,Math.max(0,fx-i)),tz=Math.min(1,Math.max(0,fz-j)),q=(a,b)=>T.z[b*(n+1)+a];const v=[q(i,j),q(i+1,j),q(i,j+1),q(i+1,j+1)];if(v.some(x=>x==null))return v.find(x=>x!=null)??0;return (v[0]*(1-tx)+v[1]*tx)*(1-tz)+(v[2]*(1-tx)+v[3]*tx)*tz;}
   function swapPlan(h){const o=LEV().opts,W=ISO.W,Lc=ISO.f45,ox=1.2,nP=Math.ceil((o.nPW??2)/2),cg=o.cGap||0,nB=(o.nIT??2)+(o.nPW??2),bw=nB*W+(nB-1)*cg,FZ=Math.max(13.6,bw+3.8),zB0=FZ/2-bw/2,c=SITE.tmplC||new V3(),lx=ox-c.x,lz=zB0+W/2+nP*(W+cg)-c.z,a=-h.rotation.y,ca=Math.cos(a),sa=Math.sin(a),toW=(x,z)=>({x:h.position.x+x*ca-z*sa,z:h.position.z+x*sa+z*ca}),F=toW(lx,lz),th=a+Math.PI,d={x:Math.cos(th),z:Math.sin(th)},p0={x:F.x+d.x*12.6,z:F.z+d.z*12.6},found=o.found||'pier',yb=found==='slab'?(o.slabT??.3):found==='pier'?(o.platH??1):.45;
-    const roads=(SITE.data.roads||[]).flat(),cand=[];for(const side of[1,-1])for(const ang of[0,.25,.5,.75])for(const s1 of[10,16,24]){if(!ang&&side<0)continue;const ps=simTruck(p0.x,p0.z,th,ang?[['S',s1],['A',13,side*ang*Math.PI],['S',14]]:[['S',s1+14]],.25),e=ps[ps.length-1];let best=1e9;for(const r of roads)best=Math.min(best,Math.hypot(r.x-e.x,r.y-e.z));cand.push({ps,best:best+ps.length*.25*.05});}cand.sort((p,q)=>p.best-q.best);const pick=cand[0];
+    const radius=SITE.data.radius||15,roads=(SITE.data.roads||[]).flat(),cand=[];for(const side of[1,-1])for(const ang of[0,.25,.5,.75])for(const s1 of[10,16,24]){if(!ang&&side<0)continue;const ps=simTruck(p0.x,p0.z,th,ang?[['S',s1],['A',radius,side*ang*Math.PI],['S',14]]:[['S',s1+14]],.25),e=ps[ps.length-1];let best=1e9;for(const r of roads)best=Math.min(best,Math.hypot(r.x-e.x,r.y-e.z));cand.push({ps,best:best+ps.length*.25*.05});}cand.sort((p,q)=>p.best-q.best);const pick=cand[0];
     return {poses:pick.ps,lx,lz,yb,h,toW,a,Lc,W,base:h.position.y};}
   function drawSwept(par,plan){const r=sweptMesh(par,plan.poses),m=r.mesh,pp=m.geometry.parameters,sx=Math.max(2,Math.ceil(pp.width/1.5)),sz=Math.max(2,Math.ceil(pp.height/1.5)),geo=new THREE.PlaneGeometry(pp.width,pp.height,sx,sz),A=geo.attributes.position;for(let i=0;i<A.count;i++)A.setZ(i,gAt(m.position.x+A.getX(i),m.position.z-A.getY(i))+.14);A.needsUpdate=true;m.geometry.dispose();m.geometry=geo;m.position.y=0;return m;}
   function togglePaths(on){SWAP.paths=on;pr('sbPaths',on);if(SWAP.pathG){SITE.g?.remove(SWAP.pathG);dispose(SWAP.pathG);SWAP.pathG=null;}if(!on||!SITE.g)return;const G=new THREE.Group();G.name='Utbyttingskurver';const us=SITE.g.children.filter(c=>c.userData.siteUnit).slice(0,24);for(const u of us)drawSwept(G,swapPlan(u));SITE.g.add(G);SWAP.pathG=G;edgePass?.(G);}
