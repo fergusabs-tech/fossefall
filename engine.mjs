@@ -16,8 +16,8 @@ import {planParking} from './parking.mjs';
 import {validateSketches} from './editor.mjs';
 import {driveDefaults,validateDrive} from './tracking.mjs';
 import {roadDefaults,validateRoads,roundLoop,roadLogistics,roundedHull,hull,signedArea,equipmentRoadChecks,generatorAccess,offsetLoop,cleanLoop} from './roads.mjs';
-import {spatialDefaults,hierarchy,generatorPositions,generatorConflict,validateSpatial} from './spatial.mjs';
-import {alongPath,pathLength,inPolygons,ringArea} from './geo.mjs';
+import {rotate,spatialDefaults,hierarchy,generatorPositions,generatorConflict,validateSpatial} from './spatial.mjs';
+import {alongPath,pathLength,inPolygons,ringArea,localPolygons,samplePath,segmentDistance,inRing} from './geo.mjs';
 import {armadaGensets,armadaTrafo,moduleLayout,roadContour,siteChecks} from './layout.mjs';
 export const PATTERNS={courtyard:'Tun',spine:'Ryggrad',row:'Rekke',circle:'Sirkel',arc:'Bue',snake:'Slange',cluster:'Klynge',campus:'Campus',stack:'Stabel',angled:'Vinklet',herringbone:'Fiskeben',cross:'Kryss',boundary:'Langs eiendomsgrense',guide:'Langs føringslinje'};
 export const TERRAIN={flat:'Flatt',slope:'Dalside',valley:'Dalbunn',ridge:'Rygg',terrace:'Terrasser',import:'Importert terreng'};
@@ -105,12 +105,25 @@ export function generate(s,catalog=seedCatalog(),terrain=null,site=null){
   else if(s.pattern==='campus'){const g=Math.floor(i/4),q=i%4;add((g%2)*(2*dx+20)+(q%2)*dx,Math.floor(g/2)*(2*dy+20)+Math.floor(q/2)*dy);}
   else if(s.pattern==='stack'){const k=Math.floor(i/2);add(k*dx,0,0,i%2);}
   else if(s.pattern==='angled')add(i*dx*.95,i*dy*.4,(i%2?rad:-rad));
-  else if(s.pattern==='herringbone'){const side=i%2?1:-1;add(side*(w/2+s.gap),Math.floor(i/2)*(w*Math.sin(rad)+d+s.gap),side*rad);}
+  else if(s.pattern==='herringbone'){
+   const side=i%2?1:-1;
+   if(s.fishCompact){
+    // A row advances parallel to the spine. The transverse clear distance
+    // between neighbours is pitch*cos(angle). Account for both service belts.
+    const band=Math.max(s.gap,2*s.clearance)+.35,cs=Math.cos(rad),sn=Math.sin(rad);
+    const span=(w+1+band)*cs+(d+1+band)*sn;
+    const pitch=Math.min((d+1+band)/Math.max(.01,cs),(w+1+band)/Math.max(.01,sn));
+    add(side*span/2,Math.floor(i/2)*pitch,side*rad+(side>0?Math.PI:0));
+   }else add(side*(w/2+s.gap),Math.floor(i/2)*(w*Math.sin(rad)+d+s.gap),side*rad);
+  }
   else if(s.pattern==='cross'){const arm=i%4,k=Math.floor(i/4),a=arm*Math.PI/2;add(Math.cos(a)*(dx*(k+1)),Math.sin(a)*(dx*(k+1)),a);}
  }
  let guideLayout=null;if(s.pattern==='guide'&&guide?.length>1){guideLayout=layoutOnGuide(guide,us,s.gap,s.followOffset);guideShort=!guideLayout.fits;for(let i=0;i<guideLayout.units.length;i++)Object.assign(us[i],guideLayout.units[i]);if(!guideLayout.fits){const end=alongPath(guide,pathLength(guide));for(let i=guideLayout.units.length;i<us.length;i++){const at=(i-guideLayout.units.length+1)*dx;Object.assign(us[i],{x:end.x+Math.cos(end.angle)*at,y:end.y+Math.sin(end.angle)*at,angle:end.angle});}}}
  const attached=['boundary','guide'].includes(s.pattern);if(!attached)spacePattern(us,s.gap);const center=attached?{x:0,y:0}:{x:us.reduce((v,u)=>v+u.x,0)/n,y:us.reduce((v,u)=>v+u.y,0)/n};
- const rotation=attached?0:s.rotation*Math.PI/180;const fields=hierarchy(us,s,center,rotation,w,d);const ungroupedUnits=us.map(u=>({...u}));const plateGroups=applyPlateGroups(us,s.plateGroups);for(const f of fields){const members=us.filter(u=>u.fieldId===f.id);if(!members.some(u=>u.plateGroup))continue;f.x=members.reduce((a,u)=>a+u.x,0)/members.length;f.y=members.reduce((a,u)=>a+u.y,0)/members.length;}
+ const rotation=attached?0:s.rotation*Math.PI/180;
+ const slots=s.pattern==='herringbone'?us.map(u=>({...u})):[];
+ if(slots.length)hierarchy(slots,{...s,fieldEdits:{},unitEdits:{}},center,rotation,w,d);
+ const fields=hierarchy(us,s,center,rotation,w,d);const ungroupedUnits=us.map(u=>({...u}));const plateGroups=applyPlateGroups(us,s.plateGroups);for(const f of fields){const members=us.filter(u=>u.fieldId===f.id);if(!members.some(u=>u.plateGroup))continue;f.x=members.reduce((a,u)=>a+u.x,0)/members.length;f.y=members.reduce((a,u)=>a+u.y,0)/members.length;}
  let cut=0,fill=0,maxSupport=0,missing=0;
  for(const u of us){
   const box=padBox(u),sample=[];for(let a=0;a<5;a++)for(let b=0;b<5;b++){const p=transform({x:(a/4-.5)*box.w,y:(b/4-.5)*box.d},box);sample.push(elevation(p.x,p.y,s,terrain));}
@@ -163,7 +176,7 @@ export function generate(s,catalog=seedCatalog(),terrain=null,site=null){
  const roadUnitConflicts=roads.filter(route=>route.some((p,i)=>i&&us.some(u=>{const a=route[i-1],len=Math.hypot(p.x-a.x,p.y-a.y);return len>.01&&overlap(corners({x:(p.x+a.x)/2,y:(p.y+a.y)/2,angle:Math.atan2(p.y-a.y,p.x-a.x)},len,s.roadWidth),corners(u,w+1,d+1,s.clearance));}))).length;
  const elevatedGenerators=generators.filter(g=>g.lift>0).length;if(elevatedGenerators)unresolved.unshift('Aggregater på øvre nivå / stablet: bæresystem, avkast, vibrasjoner og service er uavklart');
  const buriedColumns=s.foundation==='columns'?us.filter(u=>!u.terrainMissing&&u.base<u.rawMax+.25-1e-6).length:0;const plateClearanceIssue=clearanceIssue(us,[],s.gap);const feasible=buriedColumns===0&&!plateClearanceIssue&&elevatedGenerators===0&&!Object.values(logistics.stats).some(v=>v>0)&&roadUnitConflicts===0&&generatorConflicts===0&&s.coolingMode==='ground'&&collisions===0&&moduleStacked===0&&moduleConflicts===0&&serviceConflicts===0&&!missing&&!roadMissing&&!guideShort&&!valleyCrossing&&!Object.values(checks).some(v=>v>0)&&(s.civilGrading||maxGrade<=s.maxGrade)&&(s.foundation==='slab'&&s.civilGrading||maxSupport<=s.maxSupport)&&s.pattern!=='stack'&&n*catalog.unit.itMW>=s.targetMW;
- const result={guideLayout,plateClearanceIssue,itPerUnit:catalog.unit.itMW,units:us,ungroupedUnits,fields,plateGroups,generators,transformers,components,footprints,w,d,h,bounds,road,roads,energy,logistics,stats:{...logistics.stats,buriedColumns,elevatedGenerators,roofConflicts,roadUnitConflicts,generatorConflicts,area,cut,fill,maxSupport,roadLength,maxGrade,collisions,moduleConflicts,moduleStacked,serviceConflicts,missing,roadMissing,guideShort,valleyCrossing,valleyDeviation,...checks,itMW:n*catalog.unit.itMW,estimatedMW:n*catalog.unit.itMW*s.pue,shortfall:Math.max(0,s.targetMW-n*catalog.unit.itMW)},unresolved,feasible,technicalStatus:'unresolved',assumptions:['Servicebelte, veibredde og grenser er brukerantakelser','Masser er grove rutenettoverslag for planering, ellers 5×5-punktsoverslag per enhet; ikke mengdegrunnlag','Veg følger plateomriss; senterlinjeradius kontrolleres, men SVV-kjørespor er ikke verifisert','Intern flytting og vinkling er konseptuell inntil OEM-grensesnitt er dokumentert']};
+ const result={slots,guideLayout,plateClearanceIssue,itPerUnit:catalog.unit.itMW,units:us,ungroupedUnits,fields,plateGroups,generators,transformers,components,footprints,w,d,h,bounds,road,roads,energy,logistics,stats:{...logistics.stats,buriedColumns,elevatedGenerators,roofConflicts,roadUnitConflicts,generatorConflicts,area,cut,fill,maxSupport,roadLength,maxGrade,collisions,moduleConflicts,moduleStacked,serviceConflicts,missing,roadMissing,guideShort,valleyCrossing,valleyDeviation,...checks,itMW:n*catalog.unit.itMW,estimatedMW:n*catalog.unit.itMW*s.pue,shortfall:Math.max(0,s.targetMW-n*catalog.unit.itMW)},unresolved,feasible,technicalStatus:'unresolved',assumptions:['Servicebelte, veibredde og grenser er brukerantakelser','Masser er grove rutenettoverslag for planering, ellers 5×5-punktsoverslag per enhet; ikke mengdegrunnlag','Veg følger plateomriss; senterlinjeradius kontrolleres, men SVV-kjørespor er ikke verifisert','Intern flytting og vinkling er konseptuell inntil OEM-grensesnitt er dokumentert']};
  result.parking=planParking(result,s,site);applyParkingEdits(result,s,site);result.siteAccess=planSiteAccess(result,s,site);result.roads.push(...result.siteAccess.routes);result.stats.siteAccessUnresolved=Number(result.siteAccess.status!=='connected');for(const path of result.siteAccess.routes)for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],len=Math.hypot(b.x-a.x,b.y-a.y);result.stats.roadLength+=len;const steps=Math.max(1,Math.ceil(len/2));let previous=null;for(let k=0;k<=steps;k++){const z=elevation(a.x+(b.x-a.x)*k/steps,a.y+(b.y-a.y)*k/steps,s,terrain);if(z==null)result.stats.roadMissing=true;else if(previous!=null&&len>.01)result.stats.maxGrade=Math.max(result.stats.maxGrade,Math.abs(z-previous)/(len/steps)*100);previous=z;}}result.arrival=planArrival(result,s,site,(x,y)=>elevation(x,y,s,terrain));
  result.stats.arrivalMissing=Number(!result.arrival.placed);
  result.stats.arrivalConflicts=result.arrival.issues?.length||0;
@@ -172,6 +185,135 @@ export function generate(s,catalog=seedCatalog(),terrain=null,site=null){
  result.quantities=infrastructureQuantities(result,s);return result;
 }
 export function score(r){const z=r.stats;return 1e11*(z.valleyDeviation||0)+1e12*Number(z.valleyCrossing)+1e7*((z.arrivalMissing||0)+(z.arrivalConflicts||0)+z.parkingMissing+z.parkingEditConflicts+z.earthworkConflicts+z.utilityConflicts)+z.cut+z.fill+z.area*.1+z.roadLength*2+1e7*(z.securityOutside+z.securityBuildingConflicts+z.securityObjectConflicts+z.roadEquipmentConflicts+z.bayOutside+z.bayConflicts+z.bayMissing+(z.profileIssue||0)+z.turnConflicts+z.passingConflict+z.generatorConflicts+z.roadUnitConflicts+z.outside+Number(z.roadOutside>0)+z.buildingConflicts+z.roadBuildingConflicts+z.energyConflicts+z.waterConflicts+z.moduleConflicts+Number(z.valleyCrossing)+Number(z.guideShort)+z.collisions+z.serviceConflicts+z.missing+Number(z.roadMissing))+1e5*Math.max(0,z.maxSupport-4);}
+// Infer displaced units from the original row positions before field edits.
+// Move only the affected units. Check the complete proposal, including all
+// generated service equipment, before presenting it to the user.
+export function fishboneOptions(s,r){
+ if(s.pattern!=='herringbone'||r.slots?.length<3)return [];
+ const rad=Math.PI/180,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const median=v=>v.sort((a,b)=>a-b)[Math.floor(v.length/2)];
+ const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const dx=median(r.units.map((u,i)=>u.x-r.slots[i].x)),dy=median(r.units.map((u,i)=>u.y-r.slots[i].y));
+ const targets=r.slots.map(p=>({...p,x:p.x+dx,y:p.y+dy}));
+ const moved=r.units.flatMap((u,i)=>{
+  const p=targets[i],distance=dist(p,u);
+  return !u.plateGroup&&distance>Math.max(1,r.d*.1)?[{i,u,p,distance}]:[];
+ }).sort((a,b)=>b.distance-a.distance);
+ const options=[];
+ // A compact layout is a separate, opt-in variant. No existing locked
+ // plate group may be dissolved. Keep site-specific parking and buildings.
+ if(!s.fishCompact&&!r.units.some(u=>u.plateGroup)&&r.units.length>=4){
+  const fieldEdits={...s.fieldEdits},unitEdits={...s.unitEdits};
+  for(const u of r.units){delete unitEdits[u.id];delete fieldEdits[u.fieldId];}
+  const state={...s,fieldEdits,unitEdits,fishCompact:true,roadStyle:'straight',closeRoad:true,serviceBays:true};
+  options.push({compact:true,state,ids:r.units.map(u=>u.id),outliers:moved.map(v=>v.u.id)});
+ }
+ if(!moved.length)return options;
+ function add(changes){
+  const unitEdits={...s.unitEdits};
+  for(const {u,p} of changes){
+   const f=r.fields.find(f=>f.id===u.fieldId);
+   const delta=rotate({x:p.x-u.x,y:p.y-u.y},-f.angle),old=unitEdits[u.id]||{};
+   const edit={...old,x:(old.x||0)+delta.x,y:(old.y||0)+delta.y,angle:angle((old.angle||0)*rad+p.angle-u.angle)/rad};
+   if(Math.max(Math.abs(edit.x),Math.abs(edit.y))>1000)return;
+   if(Math.max(Math.abs(edit.x),Math.abs(edit.y),Math.abs(edit.angle))<1e-6)delete unitEdits[u.id];
+   else unitEdits[u.id]=edit;
+  }
+  const preview=r.units.map(u=>{const change=changes.find(v=>v.u===u);return change?{...u,x:change.p.x,y:change.p.y,angle:change.p.angle}:u;});
+  if(clearanceIssue(preview,r.units,s.gap))return;
+  options.push({state:{...s,unitEdits,roadStyle:'straight',closeRoad:true,serviceBays:true},ids:changes.map(v=>v.u.id)});
+ }
+ add(moved);
+ if(moved.length>1)add([moved[0]]);
+ // Try a small lateral allowance if the opposing service belt is tight.
+ if(moved.length===1){
+  const v=moved[0],side=v.i%2?1:-1;
+  for(const gap of [s.clearance+1,2*s.clearance+2]){
+   const offset=rotate({x:side*gap,y:0},s.rotation*rad);
+   const p={...v.p,x:v.p.x+offset.x,y:v.p.y+offset.y};
+   add([{...v,p}]);
+  }
+ }
+ // Also test the open ends of each row. Keep the other row and all
+ // manually adjusted neighbours in place when the original slot is full.
+ const first=moved[0];
+ for(const side of [0,1]){
+  const row=targets.filter((p,i)=>i%2===side);
+  if(row.length<2)continue;
+  for(const end of [0,row.length-1]){
+   const p=row[end],q=row[end?end-1:1];
+   const extra={...p,x:2*p.x-q.x,y:2*p.y-q.y};
+   if(dist(first.u,extra)>1)add([{...first,p:extra}]);
+  }
+ }
+ return options;
+}
+
+// Coarse translation search with stationary obstacles. Rebuild the full
+// site, road, access and grading model for every shortlisted proposal.
+export function compactOffsets(option,next,site,terrain){
+ if(!site)return [];
+ const s=option.state,roads=samplePath(next.road,3);
+ const rings=(site.buildings?.features||[]).flatMap(f=>localPolygons(f.geometry,site.origin).map(p=>p[0]));
+ if(next.arrival?.placed&&next.arrival.manual)rings.push(next.arrival.polygon);
+ for(const b of next.parking.banks)if(b.manual)rings.push(b.polygon);
+ const obstacles=rings.filter(r=>r?.length).map(r=>{
+  const xs=r.map(p=>p.x),ys=r.map(p=>p.y);
+  return {r,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+ });
+ const edge=s.roadWidth/2+1;
+ const equipment=[...next.generators,...next.footprints];
+ const candidates=[];
+ for(let x=-32;x<=32;x+=4)for(let y=-32;y<=32;y+=4){
+  if((x===0&&y===0)||Math.hypot(x,y)>34||Math.abs(s.offsetX+x)>5000||Math.abs(s.offsetY+y)>5000)continue;
+  let bad=0,grade=0,last=null;
+  for(const [points,margin] of [[roads,edge],[equipment,6]]){
+   for(const p of points){
+    const q={x:p.x+x,y:p.y+y};
+    if(!inPolygons(q,site.polygons))bad+=5;
+    for(const b of obstacles){
+     if(q.x<b.left-margin||q.x>b.right+margin||q.y<b.top-margin||q.y>b.bottom+margin)continue;
+     if(inRing(q,b.r)||b.r.some((a,i)=>segmentDistance(q,a,b.r[(i+1)%b.r.length])<margin))bad++;
+    }
+    if(points===roads){
+     const z=elevation(q.x,q.y,s,terrain);
+     if(z==null)bad+=5;
+     else if(last)grade=Math.max(grade,Math.abs(z-last.z)/Math.max(.1,Math.hypot(p.x-last.x,p.y-last.y)));
+     last=z==null?null:{x:p.x,y:p.y,z};
+    }
+   }
+  }
+  candidates.push({x,y,score:bad*1e4+Math.hypot(x,y)+Math.max(0,grade-s.maxGrade/100)*35});
+ }
+ const keep=[];
+ for(const q of candidates.sort((a,b)=>a.score-b.score)){
+  if(!keep.some(v=>Math.hypot(q.x-v.x,q.y-v.y)<7))keep.push(q);
+  if(keep.length>=6)break;
+ }
+ return keep.map(q=>({...option,shifted:true,state:{...s,offsetX:s.offsetX+q.x,offsetY:s.offsetY+q.y}}));
+}
+
+export function assessFishbone(s,r,option,next,site){
+ if(!next||next.stats.missing>r.stats.missing||next.stats.roadMissing&&!r.stats.roadMissing||
+    clearanceIssue(next.units,r.units,s.gap)||next.stats.turnConflicts||next.stats.profileIssue)return null;
+ const limit=['collisions','outside','buildingConflicts','waterConflicts','serviceConflicts',
+  'roadUnitConflicts','roadEquipmentConflicts','roadBuildingConflicts','generatorConflicts','parkingEditConflicts',
+  'bayMissing','bayConflicts','bayOutside','arrivalConflicts','arrivalMissing'];
+ const worsened=limit.filter(k=>(next.stats[k]||0)>(r.stats[k]||0));
+ const hard=worsened.some(k=>['collisions','outside','buildingConflicts','roadUnitConflicts','roadEquipmentConflicts','roadBuildingConflicts','waterConflicts'].includes(k));
+ if(hard||next.parking.editErrors.some(e=>!r.parking.editErrors.includes(e)))return null;
+ const saved=pathLength(r.road)-pathLength(next.road);
+ if(next.stats.roadOutside>r.stats.roadOutside||next.stats.securityOutside>r.stats.securityOutside)worsened.push('boundary');
+ if(next.stats.maxGrade>Math.max(s.maxGrade,r.stats.maxGrade)+.05)worsened.push('grade');
+ if(next.stats.generatorAccessMissing>r.stats.generatorAccessMissing)worsened.push('access');
+ const z=next.stats;
+ const cost=worsened.length*1e5+(z.arrivalConflicts||0)*5000+(z.parkingEditConflicts||0)*3000+
+  Math.max(0,z.maxGrade-s.maxGrade)*50+Math.hypot(option.state.offsetX-s.offsetX,option.state.offsetY-s.offsetY)*.5-saved;
+ if(option.compact&&(saved<.5||next.stats.generatorConflicts>r.stats.generatorConflicts||next.stats.serviceConflicts>r.stats.serviceConflicts))return null;
+ if(saved<-.1&&worsened.length)return null;
+ return {...option,result:next,saved,cost,worsened};
+}
+
 export function compare(s,c,t,site){return Object.keys(PATTERNS).map(pattern=>{const r=generate({...s,pattern},c,t,site);return {pattern,...r.stats,quantities:r.quantities,feasible:r.feasible,score:score(r)};}).sort((a,b)=>Number(b.feasible)-Number(a.feasible)||a.score-b.score);}
 export async function optimize(s,c,t,site,progress=()=>{},signal){
  const state={...defaults,...s};
@@ -183,6 +325,7 @@ export function catalogGaps(c){return c.modules.flatMap(m=>['dimensions','operat
 export function validateState(s){validatePlateGroups(s.plateGroups);validateParkingEdits(s);validateCivil({...civilDefaults,...s});validateSketches(s);
  validateDrive({...driveDefaults,...s});
  validateRoads({...roadDefaults,...s});
+ if(s.fishCompact!=null&&typeof s.fishCompact!=='boolean')throw Error('Ugyldig fiskebeinsvalg.');
  if(!s||!PATTERNS[s.pattern]||!TERRAIN[s.terrain])throw Error('Ukjent organisering eller terreng.');
  for(const [key,min,max] of [['count',1,MAX_UNITS],['gap',0,60],['angle',0,80],['slope',0,30],['clearance',0,15],['roadWidth',3,15],['maxGrade',1,30],['maxSupport',.5,20]])if(!Number.isFinite(s[key])||s[key]<min||s[key]>max)throw Error('Ugyldig verdi: '+key);
  if(s.crossFall!=null&&(!Number.isFinite(s.crossFall)||s.crossFall<0||s.crossFall>8))throw Error('Ugyldig tverrfall.');if(s.roadStandard!=null&&!['A2','A1','custom'].includes(s.roadStandard))throw Error('Ukjent veistandard.');

@@ -1,6 +1,6 @@
 # fossefall.git
 
-Fossefall Modulverksted v0.21 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
+Fossefall Modulverksted v0.22 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
 
 - Åpne appen: `index.html` (GitHub Pages)
 - Alt i én fil: `enkeltfil.html`
@@ -8,6 +8,12 @@ Fossefall Modulverksted v0.21 går fra norsk eiendom til modulært AI-datasenter
 
 Kart, adresse og matrikkel hentes fra Kartverket/Geonorge i nettleseren. Tidligfaseverktøy, ikke teknisk godkjenning.
 
+
+## Automatisk vei og fiskeben
+
+Under **Strukturer** og **Logistikk** viser **Vei i modellen** lengde, faktisk minste senterlinjeradius og bredde for gjeldende hovedsløyfe. Automatisk sporingskurve følger valgt kjøretøy og kjøreretning. Hjulbaner og røde konflikter vises i kart, plan og 3D. Forhåndskontrollen er en plansimulering med 0,5 m trinn. Velg **Beregn kjørespor** i Logistikk for detaljert kontroll med 0,25 m trinn og tilgjengelige høyder.
+
+Ved **Fiskeben** foreslår modellen å flytte en utstikker til en ledig plass eller samle hele anlegget i to rekker med containerendene ut. Det samlede forslaget prøver nærliggende plasseringer og tar hensyn til registrerte hindringer, stigning og servicearealer. Blå omriss er en forhåndsvisning. Kontroller forslagets lengde og stigning og velg **Bruk foreslått plassering** for å oppdatere enhetene og veien. Hele forslaget erstatter lokale plasseringer for enheter og felt. Låste plategrupper og manuell plassering av administrasjonsbygg og parkering beholdes. Angre gjenoppretter forrige løsning.
 
 ## Flytt parkering og adminbygg
 
@@ -33,10 +39,10 @@ Bygg `enkeltfil.html` med `node build-standalone.mjs` etter endringer i modulene
 
 ## Terreng og svingradius
 
-Velg **Strukturer → Følg strukturen tett**. Kontroller kjøretøy, minste senterlinjeradius, bredde og ekstra klaring. **Tilpass til terreng og vei** sammenligner den nåværende plasseringen med nærliggende alternativer. Ved føringslinje eller eiendomsrand prøver søket ulike sideavstander. Frittstående oppsett kan flyttes og roteres. Søket vektlegger blant annet konflikter, stigning, skjæring, fylling og høydeforskjeller under platene.
+Velg **Strukturer → Rett ut veien rundt anlegget**. Kontroller kjøretøy, minste senterlinjeradius, bredde og ekstra klaring. **Tilpass til terreng og vei** sammenligner den nåværende plasseringen med nærliggende alternativer. Ved føringslinje eller eiendomsrand prøver søket ulike sideavstander. Frittstående oppsett kan flyttes og roteres. Søket vektlegger blant annet konflikter, stigning, skjæring, fylling og høydeforskjeller under platene.
 
-Hovedsløyfen bruker tangentbuer rundt arbeids- og servicebeltene. Ved store mellomrom kan veien trekkes inn med motkurver. Målt minste radius gjelder hovedsløyfen. Velg **Logistikk** for å sjekke kjørespor og separate utbyttingsspor. Rødt viser mulige konflikter. Den fysiske utformingen av stikkveier, avkjørsel, port og utbyttingsareal må vurderes videre.
+Hovedsløyfen bruker tangentbuer rundt arbeids- og servicebeltene. Rette strekk forbinder hjørnene uten innbuktninger mellom hver enhet. Kjøretøyprofilen setter en nedre grense for radius. Målt minste radius gjelder hovedsløyfen. Velg **Logistikk** for å sjekke kjørespor og separate utbyttingsspor. Rødt viser mulige konflikter. Den fysiske utformingen av stikkveier, avkjørsel, port og utbyttingsareal må vurderes videre.
 
 Kjøretøyene er arbeidsprofiler. Beregningene er skissekontroller og gir ingen godkjenning etter vegnormal eller leverandørkrav.
 
-Kjør regresjonstestene med `node --test entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.
+Kjør regresjonstestene med `node --test fishbone.test.mjs entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.

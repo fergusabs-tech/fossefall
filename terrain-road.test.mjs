@@ -19,7 +19,7 @@ test('Hovedsløyfen trekkes inn uten å kutte servicebeltene',()=>{
  assert.ok(pathLength(r.road)<pathLength(old.road));
  assert.ok(q.measured>=base.roadGap);
  // The new rectangular layout no longer requires a recess for a central transformer.
- const recess=tightRoad([0,110].map(x=>({x,y:0,w:25,d:20,angle:0})),null,[],base);
+ const recess=tightRoad([0,110].map(x=>({x,y:0,w:25,d:20,angle:0})),null,[],{...base,roadStyle:'recess'});
  assert.ok(recess.bends>0&&recess.measured>=base.roadGap);
  assert.equal(r.stats.roadUnitConflicts+r.stats.roadEquipmentConflicts,0);
  assert.equal(r.stats.turnConflicts,0);
@@ -61,7 +61,7 @@ test('500 roterte og forskjøvede oppsett, flere radier og kjøretøy',()=>{
 let seed=3178;const random=()=>((seed=seed*16807%2147483647)/2147483647);
 let fail=0,turns=0;
 for(let i=0;i<500;i++){
- let q={...defaults,vehicle:i%2?SEMI_PROFILE:defaults.vehicle,driveRoadOffset:i%7-4,roadGap:i%4,turnRadius:[5,15,18,25,35,50][i%6],roadWidth:6+i%10};
+ let q={...defaults,roadStyle:i%3?'straight':'recess',vehicle:i%2?SEMI_PROFILE:defaults.vehicle,driveRoadOffset:i%7-4,roadGap:i%4,turnRadius:[5,15,18,25,35,50][i%6],roadWidth:6+i%10};
  let pads=Array.from({length:1+i%12},(_,j)=>({x:Math.round(random()*100),y:Math.round(random()*100),angle:random()*3,w:25+18*random(),d:8+15*random()}));
  let r=tightRoad(pads,{x:40,y:40},[],q);if(r.bends)turns++;
  if(!Number.isFinite(r.minRadius)||r.minRadius+1e-5<r.requiredRadius||r.measured<q.roadGap-.001){fail++;if(fail<6)console.log('BAD',i,r.minRadius,r.requiredRadius,r.measured,q.roadGap);}

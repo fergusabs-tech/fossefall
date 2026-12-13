@@ -82,6 +82,34 @@ function recess(a,b,R,reverse,boxes,clearance,tolerance){
  return 0;
 }
 
+// Merge adjoining tangents on the outside of the protected hull. Never cut
+// through a pad to achieve a straight line. Ignore almost-collinear vertices.
+function straightCore(points,tolerance){
+ const corners=hull(points);
+ const cross=(u,v)=>u.x*v.y-u.y*v.x,diff=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+ const limit=Math.min(4,tolerance/10);
+ for(let i=corners.length-1;i>=0&&corners.length>3;i--){
+  const n=corners.length,a=corners[(i+n-1)%n],b=corners[i],c=corners[(i+1)%n];
+  if(Math.abs(cross(diff(c,a),diff(b,a)))<1e-7*distance(a,c))corners.splice(i,1);
+ }
+ while(corners.length>4&&limit>0){
+  const n=corners.length;let best;
+  for(let i=0;i<n;i++){
+   const a=corners[(i+n-1)%n],b=corners[i],c=corners[(i+1)%n],d=corners[(i+2)%n];
+   const u=diff(b,a),v=diff(d,c),den=cross(u,v);
+   if(den<=1e-7)continue;
+   const k=cross(diff(c,b),v)/den,p={x:b.x+k*u.x,y:b.y+k*u.y};
+   const h=Math.abs(cross(diff(p,b),diff(c,b)))/distance(b,c);
+   const extra=distance(b,p)+distance(c,p)-distance(b,c);
+   if(k<0||h>limit||extra>1.4)continue;
+   if(!best||extra+h<best.cost)best={i,p,cost:extra+h};
+  }
+  if(!best)break;
+  corners[best.i]=best.p;corners.splice((best.i+1)%n,1);
+ }
+ return corners;
+}
+
 export function tightRoad(pads,energy,generators,s){
  const work=roadWorkingValues(s.vehicle,s.turnRadius);
  const half=s.roadWidth/2,band=Math.max(s.clearance,s.civilGrading&&s.foundation==='slab'?s.padWorkOffset:0);
@@ -100,9 +128,10 @@ export function tightRoad(pads,energy,generators,s){
  // centre. Shrink by the diagonal distance, not the full turning radius.
  const inset=(R-clearance-.025)*Math.SQRT1_2;
  const points=boxes.flatMap(p=>rect(p,2*Math.max(.1,p.u-inset),2*Math.max(.1,p.v-inset)));
- const core=hull(points),edges=core.map((a,i)=>{
+ const straight=s.roadStyle!=='recess';
+ const core=straight?straightCore(points,s.roadSimplify):hull(points),edges=core.map((a,i)=>{
   const b=core[(i+1)%core.length];
-  return {a,t:angle(a,b),bend:recess(a,b,R,reverse,boxes,clearance,s.roadSimplify)};
+  return {a,t:angle(a,b),bend:!straight&&recess(a,b,R,reverse,boxes,clearance,s.roadSimplify)};
  });
  function build(bends){
   const path=[];
@@ -122,7 +151,8 @@ export function tightRoad(pads,energy,generators,s){
    &&simple(offsetLoop(q.line,reserve))&&simple(offsetLoop(q.line,-half))&&boxes.every(b=>inRing(b,q.line));
  let bends=edges.filter(e=>e.bend).length,curve=build(!!bends);
  if(bends&&!valid(curve)){bends=0;curve=build(false);}
+ if(straight&&!valid(curve)&&s.roadSimplify>0)return tightRoad(pads,energy,generators,{...s,roadSimplify:0});
  const {line,minRadius,measured}=curve;
- return {...curve,method:'tight',bends,requiredRadius:work.radius,workingWidth:work.width,profileIssue:work.unresolved||s.roadWidth<work.width-1e-6,
+ return {...curve,method:'tight',straight,straights:edges.filter((e,i)=>distance(e.a,edges[(i+1)%edges.length].a)>2).length,bends,requiredRadius:work.radius,workingWidth:work.width,profileIssue:work.unresolved||s.roadWidth<work.width-1e-6,
   length:pathLength(line),gap,band,limited:minRadius+1e-5<work.radius?[{...line[0],radius:minRadius}]:[]};
 }
