@@ -1,6 +1,6 @@
 # fossefall.git
 
-Fossefall Modulverksted v0.20 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
+Fossefall Modulverksted v0.21 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
 
 - Åpne appen: `index.html` (GitHub Pages)
 - Alt i én fil: `enkeltfil.html`
@@ -8,6 +8,12 @@ Fossefall Modulverksted v0.20 går fra norsk eiendom til modulært AI-datasenter
 
 Kart, adresse og matrikkel hentes fra Kartverket/Geonorge i nettleseren. Tidligfaseverktøy, ikke teknisk godkjenning.
 
+
+## Flytt parkering og adminbygg
+
+I **Strukturer** og **Logistikk** velger du **Flytt parkering** eller **Flytt adminbygg**. Velg ønsket parkeringsfelt i listen. Dra det blå håndtaket eller klikk på målet. Velg **Roter** og dra det oransje håndtaket for å endre retning. Piltastene flytter 50 cm eller roterer 15°. Hold Skift for 10 cm eller 1°. Du kan også skrive inn koordinater og vinkel.
+
+Bygget og inngangsparkeringen flyttes hver for seg som standard. Kryss av for samlet flytting for å bevare avstanden og vinkelen mellom dem. Plasseringen lagres i tomtens koordinater. Kontroller varsler om overlapp og adkomst etter flytting. Bruk Angre eller åpne **Posisjon, vinkel og tilbakestilling** for å gå tilbake til automatisk plassering.
 
 ## Administrasjon og besøk
 
@@ -33,4 +39,4 @@ Hovedsløyfen bruker tangentbuer rundt arbeids- og servicebeltene. Ved store mel
 
 Kjøretøyene er arbeidsprofiler. Beregningene er skissekontroller og gir ingen godkjenning etter vegnormal eller leverandørkrav.
 
-Kjør regresjonstestene med `node --test terrain-road.test.mjs` i Node 22 eller nyere.
+Kjør regresjonstestene med `node --test entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.

@@ -1713,7 +1713,7 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
     }
     if(d.arrival){
      const a=d.arrival,h=new THREE.Group();h.name='Administrasjon og besøk';h.position.set(a.x,a.z,a.y);h.rotation.y=-a.angle;
-     for(const p of a.parts){const part=box(p.b,p.h,p.l,new THREE.MeshStandardMaterial({color:p.color}),h,p.x,p.z,p.y);part.rotation.x=p.tilt;}
+     for(const p of a.parts){const part=box(p.b,p.h,p.l,new THREE.MeshStandardMaterial({color:p.color}),h,p.x,p.z,p.y);part.rotation.set(p.tilt,p.yaw||0,0);}
      G.add(h);
     }
     const detailed=d.units.length<=40,t=detailed?template():null;

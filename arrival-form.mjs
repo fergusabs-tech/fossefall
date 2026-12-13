@@ -22,6 +22,10 @@ export function arrivalParts(a){
  part('Inngangsparti',0,-d/2-.18,1.7,2.4,.14,2.85,blue);
  part('Glassdør',0,-d/2-.27,1.58,1.85,.07,2.46,glass);
  part('Inngangstak',0,-d/2-.88,3.13,4,1.8,.19,blue);
- part('Gangforbindelse',0,-(d+gap)/2,.11,2.4,gap,.22,base);
+ if(a.walk){
+  const dx=a.walk.x-a.x,dy=a.walk.y-a.y,c=Math.cos(a.angle),s=Math.sin(a.angle);
+  part('Gangforbindelse',dx*c+dy*s,-dx*s+dy*c,.11,gap,2.4,.22,base);
+  parts.at(-1).yaw=a.angle-a.walk.angle;
+ }else if(gap>0)part('Gangforbindelse',0,-(d+gap)/2,.11,2.4,gap,.22,base);
  return parts;
 }
