@@ -1,8 +1,10 @@
 // Utbyttingsspor: sporingskurver for vogntog med 45 fots containerchassis, fra veien og inn til enden av hver
-// container (GPU og kraft). Kurvene planlegges som korteste bue–rett–bue-bane (Dubins, radius 13 m) som går
+// container (GPU og kraft). Kurvene planlegges som korteste bue–rett–bue-bane (Dubins, valgt radius) som går
 // tangentielt inn i veien, og simuleres så med trekkvogn + semitrailer. Alle sporene tegnes som én flate,
 // så overlappende grener ikke flimrer mot hverandre.
 import * as THREE from 'three';
+import {roadWorkingValues} from './vehicle-profiles.mjs';
+import {rect,ringsIntersect} from './spatial.mjs';
 import {samplePath} from './geo.mjs';
 
 export const VEH={wb:3.8,fo:1.45,ro:0.9,w:2.55,kp:0.5,lt:8.3,tfo:1.6,tlen:13.9};
@@ -35,18 +37,31 @@ export function containerEnds(result){const out=[];result.units.forEach((u,ui)=>
  for(const m of ms){if(!/^(C|P)\d*$/.test(m.id)||Math.abs(m.w-13.72)>.3)continue;const ma=m.angle||0,ex=m.x-Math.cos(ma)*m.w/2,ey=m.y-Math.sin(ma)*m.w/2,E=W(ex,ey),th=u.angle+ma+Math.PI;out.push({unit:u,id:u.id+'·'+m.id,gpu:m.id.startsWith('C'),x:E.x,y:E.y,th});}});return out;}
 
 // Planlegg ett spor per containerende inn til nærmeste veiflate (hovedsløyfe og adkomstvei).
-export function exchangePaths(result,s,{radius=13}={}){const ends=containerEnds(result);if(!ends.length||!result.road?.length)return [];
- const roadPts=[];for(const r of [result.road,...(result.roads||[]).slice(0,1)]){if(!r||r.length<2)continue;const p=samplePath(r,3);for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],t=Math.atan2(b.y-a.y,b.x-a.x);roadPts.push({x:p[i].x,y:p[i].y,t});}}
+export function exchangePaths(result,s,{radius=s.closeRoad===false?13:Math.max(13,s.turnRadius||15,s.vehicle?roadWorkingValues(s.vehicle,s.turnRadius).radius:15)}={}){const ends=containerEnds(result);if(!ends.length||!result.road?.length)return [];
+ const roadPts=[];for(const r of [result.road,...(result.siteAccess?.routes||[])]){if(!r||r.length<2)continue;const p=samplePath(r,3);for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],t=Math.atan2(b.y-a.y,b.x-a.x);roadPts.push({x:p[i].x,y:p[i].y,t});}}
  const fence=result.logistics?.security?.length>3?result.logistics.security:null,inside=p=>{let c=false;for(let i=0,j=fence.length-1;i<fence.length;j=i++){const a=fence[i],b=fence[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;};
  const pads=result.units.map(u=>({u,hw:(u.pad?.w||result.w||40)/2+1,hd:(u.pad?.d||result.d||14)/2+1}));
+ const obstacles=[
+  ...result.units.map(u=>({u,ring:rect(u,result.w+1,result.d+1)})),
+  ...(result.generators||[]).map(g=>({ring:rect(g,10,3)}))
+ ];
+ // Check both bodies at the actual simulation step, including trailer swing.
+ function blocked(poses,own){
+  for(const p of poses)for(const body of truckCorners(p)){
+   const ring=body.map(([x,y])=>({x,y}));
+   if(fence&&ring.some(q=>!inside(q)))return true;
+   if(obstacles.some(o=>o.u!==own&&ringsIntersect(ring,o.ring)))return true;
+  }
+  return false;
+ }
  const paths=[];
  for(const e of ends){const dir={x:Math.cos(e.th),y:Math.sin(e.th)},rear=12.6,pre=2,start={x:e.x+dir.x*(rear+pre),y:e.y+dir.y*(rear+pre),th:e.th};let best=null;
   for(const q of roadPts){const dq=Math.hypot(q.x-start.x,q.y-start.y);if(dq>140||dq<6)continue;
    for(const th of [q.t,q.t+Math.PI]){const D=dubins(start,{x:q.x,y:q.y,th},radius);if(!D)continue;let cost=D.len;if(best&&cost>=best.cost)continue;
     // kollisjon mot bunnplater (egen enhet ignoreres de første metrene der vogntoget står i containerens løp)
     let hit=false,out=0;for(let d=2;d<D.len;d+=3){const p=pointAt(D.cmds,start,d);if(!hit&&pads.some(P=>(P.u!==e.unit||d>10)&&inRect(p,P.u,P.hw,P.hd))){cost+=400;hit=true;}if(fence&&!inside(p))out++;}cost+=out*25;
-    if(!best||cost<best.cost)best={cost,D};}}
-  if(!best)continue;const x0=e.x+dir.x*rear,y0=e.y+dir.y*rear;const poses=simTruck(x0,y0,e.th,[['S',pre],...best.D.cmds]);paths.push({id:e.id,gpu:e.gpu,poses,length:pre+best.D.len,conflict:best.cost>=400});}
+    if(!best||cost<best.cost)best={cost,D,hit,out};}}
+  if(!best)continue;const x0=e.x+dir.x*rear,y0=e.y+dir.y*rear;const poses=simTruck(x0,y0,e.th,[['S',pre],...best.D.cmds]);paths.push({id:e.id,gpu:e.gpu,poses,length:pre+best.D.len,conflict:best.hit||best.out>0||blocked(poses,e.unit)});}
  return paths;}
 
 // Én drapert flate for alle sporene: feid areal (vogntog + trailer) i veifarge, kant og senterlinje.

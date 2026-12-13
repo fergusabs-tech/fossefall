@@ -90,7 +90,18 @@ export class ModelView{
   o.name=name;parent.add(o);return o;
  }
  text(parent,txt,x,y,z,size=3,background=null){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');if(background){ctx.fillStyle=background;ctx.fillRect(0,0,c.width,c.height);}ctx.fillStyle='#263e4d';ctx.font='500 42px Arial';ctx.textAlign='center';const textWidth=ctx.measureText(txt).width;if(textWidth>480)ctx.font='500 '+Math.floor(42*480/textWidth)+'px Arial';ctx.fillText(txt,256,65);const tex=new THREE.CanvasTexture(c);const o=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false}));o.scale.set(size*5.3,size,1);o.position.set(x,z,y);o.name='label_'+txt;parent.add(o);}
- clear(){this.group.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}});this.group.clear();}
+ clear(){
+  const disposed=new Set();
+  const release=item=>{if(item&&!disposed.has(item)){disposed.add(item);item.dispose?.();}};
+  this.group.traverse(o=>{
+   if(o.isInstancedMesh)release(o);
+   release(o.geometry);
+   for(const material of Array.isArray(o.material)?o.material:[o.material]){
+    release(material?.map);release(material);
+   }
+  });
+  this.group.clear();
+ }
  rebuild(result,s,c,t,site=null,noise=null){
   const revision=this.revision=(this.revision||0)+1;this.previewNodes=null;this.isolationVisibility=null;this.clear();this.result=result;this.state=s;const g=this.group,allBounds=[...result.road,...(result.logistics?.securityOuter||[]),...(result.parking?.banks.flatMap(b=>b.polygon)||[])],B={minX:Math.min(result.bounds.minX,...allBounds.map(p=>p.x)),maxX:Math.max(result.bounds.maxX,...allBounds.map(p=>p.x)),minY:Math.min(result.bounds.minY,...allBounds.map(p=>p.y)),maxY:Math.max(result.bounds.maxY,...allBounds.map(p=>p.y))},pad=35;this.layoutBounds=B;const parcelPoints=site?.polygons?.flatMap(p=>p[0])||[],terrainBounds=parcelPoints.length?{minX:Math.min(B.minX,...parcelPoints.map(p=>p.x)),maxX:Math.max(B.maxX,...parcelPoints.map(p=>p.x)),minY:Math.min(B.minY,...parcelPoints.map(p=>p.y)),maxY:Math.max(B.maxY,...parcelPoints.map(p=>p.y))}:B;
   const imported=s.terrain==='import'&&t;const minX=imported?t.origin[0]:noise?Math.min(noise.bounds.minX,terrainBounds.minX-pad):terrainBounds.minX-pad,maxX=imported?t.origin[0]+(t.nx-1)*t.spacing:noise?Math.max(noise.bounds.maxX,terrainBounds.maxX+pad):terrainBounds.maxX+pad,minY=imported?t.origin[1]:noise?Math.min(noise.bounds.minY,terrainBounds.minY-pad):terrainBounds.minY-pad,maxY=imported?t.origin[1]+(t.ny-1)*t.spacing:noise?Math.max(noise.bounds.maxY,terrainBounds.maxY+pad):terrainBounds.maxY+pad;
