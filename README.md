@@ -1,6 +1,6 @@
 # fossefall.git
 
-Fossefall Modulverksted v0.22 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
+Fossefall Modulverksted v0.23 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
 
 - Åpne appen: `index.html` (GitHub Pages)
 - Alt i én fil: `enkeltfil.html`
@@ -8,6 +8,14 @@ Fossefall Modulverksted v0.22 går fra norsk eiendom til modulært AI-datasenter
 
 Kart, adresse og matrikkel hentes fra Kartverket/Geonorge i nettleseren. Tidligfaseverktøy, ikke teknisk godkjenning.
 
+
+## Teknisk driftsbygg D1
+
+I **Strukturer** og **Logistikk** kan du vise, flytte, rotere og tilbakestille et eget driftsbygg. Det er slått på som standard i brukergrensesnittet. Bygget får egen plass ved internveien. Automatisk vei tar hensyn til volumet. Kontroller tomtegrense, stigning, adkomst og avstand til andre bygg etter plassering. Administrasjon og besøk blir liggende som eget bygg ved inngangsparkeringen.
+
+Geometrien er hentet fra volum 132 i `setesdal-ref.json`, som ligger over «technical building» i planbildet. Den er rotert tilbake til lokale akser. Målene er omtrent 34,5 × 13,2 × 7,9 m og utvendig fotavtrykk ca. 457 m². Port, dør, materialer og fasadedetaljer er skisseforslag. Størrelsen er fast og påvirker verken installert IT-effekt eller bemanning. Referansen har ikke vært brukt til å dimensjonere teknisk utstyr eller verifisere romprogram.
+
+Under **Datasenter 1:1 → Produsenter → Referanse: Setesdal datasenter** er det opprinnelige volumet markert med blått. Referansemodellen er innebygd i `enkeltfil.html`.
 
 ## Automatisk vei og fiskeben
 
@@ -45,4 +53,4 @@ Hovedsløyfen bruker tangentbuer rundt arbeids- og servicebeltene. Rette strekk 
 
 Kjøretøyene er arbeidsprofiler. Beregningene er skissekontroller og gir ingen godkjenning etter vegnormal eller leverandørkrav.
 
-Kjør regresjonstestene med `node --test fishbone.test.mjs entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.
+Kjør regresjonstestene med `node --test drift.test.mjs fishbone.test.mjs entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.

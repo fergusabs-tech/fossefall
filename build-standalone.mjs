@@ -15,7 +15,7 @@ for(const file of files){
 const html=read('index.html')
  .replace('href="./"','href="#"')
  .replace(/<link rel="stylesheet" href="vendor\/leaflet.css">[\s\S]*?<script src="vendor\/leaflet.js"><\/script>/,()=>'<style>'+read('vendor/leaflet.css')+'\n'+read('style.css')+'</style><script>'+read('vendor/leaflet.js')+'\n</script>')
- .replace('<script type="module" src="app2.mjs"></script>',()=>'<script>window.FOSSEFALL_1TIL1_B64="'+b64(read('datasenter-1til1.html'))+'";</script><script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">import "fossefall/app2.mjs";</script>');
+ .replace('<script type="module" src="app2.mjs"></script>',()=>'<script>window.FOSSEFALL_1TIL1_B64="'+b64(read('datasenter-1til1.html').replace('const REF={scene:',()=> 'window.FOSSEFALL_SETESDAL='+read('setesdal-ref.json').trim()+';const REF={scene:'))+'";</script><script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">import "fossefall/app2.mjs";</script>');
 if(!html.includes('FOSSEFALL_1TIL1_B64')||html.includes('src="vendor/leaflet.js"'))throw Error('Kontroller malen');
 writeFileSync(new URL('./enkeltfil.html',import.meta.url),html);
 console.log('Moduler',files.size,'HTML',html.length);

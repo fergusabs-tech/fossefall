@@ -42,6 +42,7 @@ export function exchangePaths(result,s,{radius=s.closeRoad===false?13:Math.max(1
  const fence=result.logistics?.security?.length>3?result.logistics.security:null,inside=p=>{let c=false;for(let i=0,j=fence.length-1;i<fence.length;j=i++){const a=fence[i],b=fence[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;};
  const pads=result.units.map(u=>({u,hw:(u.pad?.w||result.w||40)/2+1,hd:(u.pad?.d||result.d||14)/2+1}));
  const obstacles=[
+  ...(result.drift?[{ring:result.drift.polygon}]:[]),
   ...result.units.map(u=>({u,ring:rect(u,result.w+1,result.d+1)})),
   ...(result.generators||[]).map(g=>({ring:rect(g,10,3)}))
  ];

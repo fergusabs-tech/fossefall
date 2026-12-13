@@ -1,4 +1,4 @@
-import {planArrival} from './arrival.mjs';
+import {planDrift,checkDrift,planArrival} from './arrival.mjs';
 import {fitTerrain} from './terrain-fit.mjs';
 import {tightRoad} from './tight-road.mjs';
 import {MAX_UNITS} from './capacity.mjs';
@@ -148,17 +148,25 @@ export function generate(s,catalog=seedCatalog(),terrain=null,site=null){
   ...transform(m,u),id:u.id+'-'+m.id,unitId:u.id,w:m.w,d:m.d,angle:u.angle+m.angle,mva:armadaTrafo(s.armada).mva
  })));
  const generators=generatorPositions({energy,fields,units:us},s);
- let road,curve;
+ let road,curve,drift=null;
  if(s.closeRoad!==false){
   curve=tightRoad(footprints,shared,generators,s);road=curve.line;
+  if(s.driftEnabled){
+   drift=planDrift(s,footprints,generators,shared,road,site,(x,y)=>elevation(x,y,s,terrain));
+   const near=drift.polygon.every(p=>p.x>B.minX-120&&p.x<B.maxX+120&&p.y>B.minY-120&&p.y<B.maxY+120);
+   if(near){
+    curve=tightRoad([...footprints,drift],shared,generators,s);road=curve.line;
+   }
+  }
  }else{
  if(central&&!plateGroups.length&&!Object.keys(s.fieldEdits||{}).length&&!Object.keys(s.unitEdits||{}).length){const cx=s.offsetX,cy=s.offsetY,R=Math.max(s.turnRadius,Math.max(...us.flatMap(u=>corners(u,w+1,d+1)).map(p=>Math.hypot(p.x-cx,p.y-cy)))+margin);road=Array.from({length:97},(_,i)=>({x:cx+R*Math.cos(i*Math.PI/48),y:cy+R*Math.sin(i*Math.PI/48)}));}else road=roadContour([...footprints,...(s.pattern==='cross'?[{x:s.offsetX,y:s.offsetY,w:2,d:2,angle:0}]:[]),...(shared?[{...energy,y:energy.y+3,w:14,d:16,angle:0}]:generators)],w+1,d+1,margin,true);
  const platePoints=[...us.flatMap(u=>corners(u,w+1,d+1)),...(shared?corners({...energy,y:energy.y+3,angle:0},14,16):generators.flatMap(g=>corners(g,10,3)))],compact=['row','spine','cluster','campus','courtyard'].includes(s.pattern)&&(!Object.keys(s.fieldEdits||{}).length&&!Object.keys(s.unitEdits||{}).length||Math.abs(signedArea(hull(road)))/Math.abs(signedArea(road))<1.5);
  const pureCircle=central&&!plateGroups.length&&!Object.keys(s.fieldEdits||{}).length&&!Object.keys(s.unitEdits||{}).length;
  curve=pureCircle?{line:road,limited:[],minRadius:Math.hypot(road[0].x-s.offsetX,road[0].y-s.offsetY)}:compact?roundedHull(platePoints,Math.max(margin,s.turnRadius)):roundLoop(road,s.turnRadius);if(!pureCircle&&!compact)curve=simplifyAlignment(road,curve,us,w,d,s,site,shared);road=cleanLoop(curve.line);if(s.driveRoadOffset)road=offsetLoop(road,s.driveRoadOffset);const actualRadius=minimumRadius(road);curve={...curve,line:road,minRadius:actualRadius??Infinity};if(actualRadius==null||actualRadius>=s.turnRadius-.15)curve.limited=[];else if(!curve.limited.length)curve.limited=[{...road[0],radius:actualRadius}];
  }
+ if(s.driftEnabled&&!drift)drift=planDrift(s,footprints,generators,shared,road,site,(x,y)=>elevation(x,y,s,terrain));
  const logistics=roadLogistics(road,us,w,d,s,site,curve);
- const roads=generatorAccess(road,generators,shared,us,w,d,s);if(central&&shared){const a=Math.PI/n,from=road.reduce((best,p)=>Math.abs(Math.atan2(p.y-s.offsetY,p.x-s.offsetX)-a)<Math.abs(Math.atan2(best.y-s.offsetY,best.x-s.offsetX)-a)?p:best);roads.push([from,{x:s.offsetX+14*Math.cos(a),y:s.offsetY+14*Math.sin(a)}]);}
+ const roads=generatorAccess(road,generators,shared,us,w,d,s,drift);if(central&&shared){const a=Math.PI/n,from=road.reduce((best,p)=>Math.abs(Math.atan2(p.y-s.offsetY,p.x-s.offsetX)-a)<Math.abs(Math.atan2(best.y-s.offsetY,best.x-s.offsetX)-a)?p:best);roads.push([from,{x:s.offsetX+14*Math.cos(a),y:s.offsetY+14*Math.sin(a)}]);}
  equipmentRoadChecks(logistics,roads,generators,shared,us,w,d,s);
  logistics.stats.generatorAccessMissing=generators.filter(g=>g.accessMissing).length;
  let roadLength=0,maxGrade=0,roadMissing=false;
@@ -176,15 +184,19 @@ export function generate(s,catalog=seedCatalog(),terrain=null,site=null){
  const roadUnitConflicts=roads.filter(route=>route.some((p,i)=>i&&us.some(u=>{const a=route[i-1],len=Math.hypot(p.x-a.x,p.y-a.y);return len>.01&&overlap(corners({x:(p.x+a.x)/2,y:(p.y+a.y)/2,angle:Math.atan2(p.y-a.y,p.x-a.x)},len,s.roadWidth),corners(u,w+1,d+1,s.clearance));}))).length;
  const elevatedGenerators=generators.filter(g=>g.lift>0).length;if(elevatedGenerators)unresolved.unshift('Aggregater på øvre nivå / stablet: bæresystem, avkast, vibrasjoner og service er uavklart');
  const buriedColumns=s.foundation==='columns'?us.filter(u=>!u.terrainMissing&&u.base<u.rawMax+.25-1e-6).length:0;const plateClearanceIssue=clearanceIssue(us,[],s.gap);const feasible=buriedColumns===0&&!plateClearanceIssue&&elevatedGenerators===0&&!Object.values(logistics.stats).some(v=>v>0)&&roadUnitConflicts===0&&generatorConflicts===0&&s.coolingMode==='ground'&&collisions===0&&moduleStacked===0&&moduleConflicts===0&&serviceConflicts===0&&!missing&&!roadMissing&&!guideShort&&!valleyCrossing&&!Object.values(checks).some(v=>v>0)&&(s.civilGrading||maxGrade<=s.maxGrade)&&(s.foundation==='slab'&&s.civilGrading||maxSupport<=s.maxSupport)&&s.pattern!=='stack'&&n*catalog.unit.itMW>=s.targetMW;
- const result={slots,guideLayout,plateClearanceIssue,itPerUnit:catalog.unit.itMW,units:us,ungroupedUnits,fields,plateGroups,generators,transformers,components,footprints,w,d,h,bounds,road,roads,energy,logistics,stats:{...logistics.stats,buriedColumns,elevatedGenerators,roofConflicts,roadUnitConflicts,generatorConflicts,area,cut,fill,maxSupport,roadLength,maxGrade,collisions,moduleConflicts,moduleStacked,serviceConflicts,missing,roadMissing,guideShort,valleyCrossing,valleyDeviation,...checks,itMW:n*catalog.unit.itMW,estimatedMW:n*catalog.unit.itMW*s.pue,shortfall:Math.max(0,s.targetMW-n*catalog.unit.itMW)},unresolved,feasible,technicalStatus:'unresolved',assumptions:['Servicebelte, veibredde og grenser er brukerantakelser','Masser er grove rutenettoverslag for planering, ellers 5×5-punktsoverslag per enhet; ikke mengdegrunnlag','Veg følger plateomriss; senterlinjeradius kontrolleres, men SVV-kjørespor er ikke verifisert','Intern flytting og vinkling er konseptuell inntil OEM-grensesnitt er dokumentert']};
+ const result={drift,slots,guideLayout,plateClearanceIssue,itPerUnit:catalog.unit.itMW,units:us,ungroupedUnits,fields,plateGroups,generators,transformers,components,footprints,w,d,h,bounds,road,roads,energy,logistics,stats:{...logistics.stats,buriedColumns,elevatedGenerators,roofConflicts,roadUnitConflicts,generatorConflicts,area,cut,fill,maxSupport,roadLength,maxGrade,collisions,moduleConflicts,moduleStacked,serviceConflicts,missing,roadMissing,guideShort,valleyCrossing,valleyDeviation,...checks,itMW:n*catalog.unit.itMW,estimatedMW:n*catalog.unit.itMW*s.pue,shortfall:Math.max(0,s.targetMW-n*catalog.unit.itMW)},unresolved,feasible,technicalStatus:'unresolved',assumptions:['Servicebelte, veibredde og grenser er brukerantakelser','Masser er grove rutenettoverslag for planering, ellers 5×5-punktsoverslag per enhet; ikke mengdegrunnlag','Veg følger plateomriss; senterlinjeradius kontrolleres, men SVV-kjørespor er ikke verifisert','Intern flytting og vinkling er konseptuell inntil OEM-grensesnitt er dokumentert']};
  result.parking=planParking(result,s,site);applyParkingEdits(result,s,site);result.siteAccess=planSiteAccess(result,s,site);result.roads.push(...result.siteAccess.routes);result.stats.siteAccessUnresolved=Number(result.siteAccess.status!=='connected');for(const path of result.siteAccess.routes)for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],len=Math.hypot(b.x-a.x,b.y-a.y);result.stats.roadLength+=len;const steps=Math.max(1,Math.ceil(len/2));let previous=null;for(let k=0;k<=steps;k++){const z=elevation(a.x+(b.x-a.x)*k/steps,a.y+(b.y-a.y)*k/steps,s,terrain);if(z==null)result.stats.roadMissing=true;else if(previous!=null&&len>.01)result.stats.maxGrade=Math.max(result.stats.maxGrade,Math.abs(z-previous)/(len/steps)*100);previous=z;}}result.arrival=planArrival(result,s,site,(x,y)=>elevation(x,y,s,terrain));
+ checkDrift(result,s);
+ result.stats.driftConflicts=drift?.issues.length||0;
+ result.feasible&&=!result.stats.driftConflicts;
  result.stats.arrivalMissing=Number(!result.arrival.placed);
  result.stats.arrivalConflicts=result.arrival.issues?.length||0;
  result.feasible&&=result.arrival.placed&&!result.stats.arrivalConflicts;
- result.civil=designCivil(result,s,site,p=>elevation(p.x,p.y,s,terrain));const civil=result.civil;result.stats.roadMissing ||= civil.roadSurfaceMissing;result.stats.maxGrade=civil.maxGrade;if(civil.active&&civil.available){result.stats.maxGrade=civil.maxGrade;result.stats.cut=civil.cut;result.stats.fill=civil.fill;}result.stats.parkingEditConflicts=result.parking.editErrors.length;result.stats.parkingMissing=result.parking.missingExternal+result.parking.missingInternal;result.stats.earthworkConflicts=civil.edgeConflicts+civil.accessConflicts+civil.benchConflicts+Number(civil.maxDepth>s.earthworkLimit);result.stats.utilityConflicts=civil.utility.conflicts;result.feasible=result.feasible&&!result.stats.roadMissing&&(!site||result.siteAccess.status==='connected')&&result.stats.parkingEditConflicts===0&&result.stats.parkingMissing===0&&result.stats.earthworkConflicts===0&&civil.utility.conflicts===0&&result.stats.maxGrade<=s.maxGrade&&(!civil.active||civil.available);if(result.arrival.placed)result.arrival.z=finishedElevation(result.arrival.x,result.arrival.y,s,terrain,result)??result.arrival.z;
+ result.civil=designCivil(result,s,site,p=>elevation(p.x,p.y,s,terrain));const civil=result.civil;result.stats.roadMissing ||= civil.roadSurfaceMissing;result.stats.maxGrade=civil.maxGrade;if(civil.active&&civil.available){result.stats.maxGrade=civil.maxGrade;result.stats.cut=civil.cut;result.stats.fill=civil.fill;}result.stats.parkingEditConflicts=result.parking.editErrors.length;result.stats.parkingMissing=result.parking.missingExternal+result.parking.missingInternal;result.stats.earthworkConflicts=civil.edgeConflicts+civil.accessConflicts+civil.benchConflicts+Number(civil.maxDepth>s.earthworkLimit);result.stats.utilityConflicts=civil.utility.conflicts;result.feasible=result.feasible&&!result.stats.roadMissing&&(!site||result.siteAccess.status==='connected')&&result.stats.parkingEditConflicts===0&&result.stats.parkingMissing===0&&result.stats.earthworkConflicts===0&&civil.utility.conflicts===0&&result.stats.maxGrade<=s.maxGrade&&(!civil.active||civil.available);if(drift)drift.z=finishedElevation(drift.x,drift.y,s,terrain,result)??drift.z;
+ if(result.arrival.placed)result.arrival.z=finishedElevation(result.arrival.x,result.arrival.y,s,terrain,result)??result.arrival.z;
  result.quantities=infrastructureQuantities(result,s);return result;
 }
-export function score(r){const z=r.stats;return 1e11*(z.valleyDeviation||0)+1e12*Number(z.valleyCrossing)+1e7*((z.arrivalMissing||0)+(z.arrivalConflicts||0)+z.parkingMissing+z.parkingEditConflicts+z.earthworkConflicts+z.utilityConflicts)+z.cut+z.fill+z.area*.1+z.roadLength*2+1e7*(z.securityOutside+z.securityBuildingConflicts+z.securityObjectConflicts+z.roadEquipmentConflicts+z.bayOutside+z.bayConflicts+z.bayMissing+(z.profileIssue||0)+z.turnConflicts+z.passingConflict+z.generatorConflicts+z.roadUnitConflicts+z.outside+Number(z.roadOutside>0)+z.buildingConflicts+z.roadBuildingConflicts+z.energyConflicts+z.waterConflicts+z.moduleConflicts+Number(z.valleyCrossing)+Number(z.guideShort)+z.collisions+z.serviceConflicts+z.missing+Number(z.roadMissing))+1e5*Math.max(0,z.maxSupport-4);}
+export function score(r){const z=r.stats;return 1e11*(z.valleyDeviation||0)+1e12*Number(z.valleyCrossing)+1e7*((z.driftConflicts||0)+(z.arrivalMissing||0)+(z.arrivalConflicts||0)+z.parkingMissing+z.parkingEditConflicts+z.earthworkConflicts+z.utilityConflicts)+z.cut+z.fill+z.area*.1+z.roadLength*2+1e7*(z.securityOutside+z.securityBuildingConflicts+z.securityObjectConflicts+z.roadEquipmentConflicts+z.bayOutside+z.bayConflicts+z.bayMissing+(z.profileIssue||0)+z.turnConflicts+z.passingConflict+z.generatorConflicts+z.roadUnitConflicts+z.outside+Number(z.roadOutside>0)+z.buildingConflicts+z.roadBuildingConflicts+z.energyConflicts+z.waterConflicts+z.moduleConflicts+Number(z.valleyCrossing)+Number(z.guideShort)+z.collisions+z.serviceConflicts+z.missing+Number(z.roadMissing))+1e5*Math.max(0,z.maxSupport-4);}
 // Infer displaced units from the original row positions before field edits.
 // Move only the affected units. Check the complete proposal, including all
 // generated service equipment, before presenting it to the user.
@@ -255,6 +267,7 @@ export function compactOffsets(option,next,site,terrain){
  if(!site)return [];
  const s=option.state,roads=samplePath(next.road,3);
  const rings=(site.buildings?.features||[]).flatMap(f=>localPolygons(f.geometry,site.origin).map(p=>p[0]));
+ if(next.drift?.manual)rings.push(next.drift.polygon);
  if(next.arrival?.placed&&next.arrival.manual)rings.push(next.arrival.polygon);
  for(const b of next.parking.banks)if(b.manual)rings.push(b.polygon);
  const obstacles=rings.filter(r=>r?.length).map(r=>{
@@ -298,7 +311,7 @@ export function assessFishbone(s,r,option,next,site){
     clearanceIssue(next.units,r.units,s.gap)||next.stats.turnConflicts||next.stats.profileIssue)return null;
  const limit=['collisions','outside','buildingConflicts','waterConflicts','serviceConflicts',
   'roadUnitConflicts','roadEquipmentConflicts','roadBuildingConflicts','generatorConflicts','parkingEditConflicts',
-  'bayMissing','bayConflicts','bayOutside','arrivalConflicts','arrivalMissing'];
+  'bayMissing','bayConflicts','bayOutside','driftConflicts','arrivalConflicts','arrivalMissing'];
  const worsened=limit.filter(k=>(next.stats[k]||0)>(r.stats[k]||0));
  const hard=worsened.some(k=>['collisions','outside','buildingConflicts','roadUnitConflicts','roadEquipmentConflicts','roadBuildingConflicts','waterConflicts'].includes(k));
  if(hard||next.parking.editErrors.some(e=>!r.parking.editErrors.includes(e)))return null;
@@ -307,7 +320,7 @@ export function assessFishbone(s,r,option,next,site){
  if(next.stats.maxGrade>Math.max(s.maxGrade,r.stats.maxGrade)+.05)worsened.push('grade');
  if(next.stats.generatorAccessMissing>r.stats.generatorAccessMissing)worsened.push('access');
  const z=next.stats;
- const cost=worsened.length*1e5+(z.arrivalConflicts||0)*5000+(z.parkingEditConflicts||0)*3000+
+ const cost=worsened.length*1e5+(z.driftConflicts||0)*5000+(z.arrivalConflicts||0)*5000+(z.parkingEditConflicts||0)*3000+
   Math.max(0,z.maxGrade-s.maxGrade)*50+Math.hypot(option.state.offsetX-s.offsetX,option.state.offsetY-s.offsetY)*.5-saved;
  if(option.compact&&(saved<.5||next.stats.generatorConflicts>r.stats.generatorConflicts||next.stats.serviceConflicts>r.stats.serviceConflicts))return null;
  if(saved<-.1&&worsened.length)return null;

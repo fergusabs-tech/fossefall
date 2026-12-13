@@ -2,19 +2,24 @@ import {icon} from './editor.mjs';
 import {pairedEntrance} from './parking-edit.mjs';
 const escapeHTML=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function parkingPanel(s,r,selection,mode,linked){
- const a=r.arrival;
+ const a=r.arrival,b=r.drift;
  const objects=[
   ...r.parking.banks.map(b=>({...b,key:'parking:'+b.id,label:b.id+(b.external?' · Inngangsparkering':' · Intern parkering')})).sort((u,v)=>Number(v.external)-Number(u.external)),
+  ...(b?[{...b,key:'drift:D1',label:'D1 · Driftsbygg'}]:[]),
   ...(a?.placed?[{...a,key:'arrival:ADM',label:'Administrasjon og besøk'}]:[]),
   ...r.parking.gates.map(g=>({...g,key:'gate:'+g.id,label:'Port '+g.id}))
  ];
  const active=objects.find(o=>o.key===selection),q=active||objects[0];
  const editing=active&&['placement','rotation','object-select'].includes(mode);
- const issues=[...new Set([...(a?.issues||[]),...r.parking.editErrors])];
+ const issues=[...new Set([...(b?.issues||[]),...(a?.issues||[]),...r.parking.editErrors])];
  const first=objects.find(o=>o.key==='parking:'+a?.bankId)||objects.find(o=>o.key.startsWith('parking:'));
  const pair=q&&pairedEntrance(r,...q.key.split(':'));
  const control=(key,label,val)=>`<label>${label}<input id="parking-${key}" type="number" step="any" value="${val.toFixed(3)}"></label>`;
  return `<section class="entrance-edit" aria-label="Inngang og parkering">
+ <h2>Driftsbygg · Setesdal</h2>
+ <label class="check"><input id="drift-enabled" type="checkbox" ${b?'checked':''}>Eget teknisk driftsbygg</label>
+ ${b?`<small>D1 · 34,5 × 13,2 m · høyde 7,9 m<br>Ca. 457 m² fotavtrykk · ${b.manual?'manuelt plassert':'automatisk plassert'}</small>
+ <button id="pick-drift" class="wide" aria-pressed="${!!editing&&selection==='drift:D1'}">Flytt driftsbygg</button>`:''}
  <h2>Inngang og parkering</h2>
  <div class="entry-actions">
  <button id="pick-parking" data-target="${first?.key||''}" aria-pressed="${!!editing&&selection.startsWith('parking:')}" ${first?'':'disabled'}>Flytt parkering</button>
@@ -31,7 +36,7 @@ export function parkingPanel(s,r,selection,mode,linked){
  <div class="entry-coords">${control('x','Øst (m)',q.x)}${control('y','Sør (m)',q.y)}${control('angle','Vinkel (°)',q.angle*180/Math.PI)}</div>
  <button id="parking-apply" class="wide primary">Bruk plassering</button>
  <button id="parking-reset" class="wide">Tilbakestill valgt</button>
- <button id="parking-reset-all" class="wide">Automatisk bygg, parkering og port</button>
+ <button id="parking-reset-all" class="wide">Tilbakestill alle bygg, parkering og port</button>
  <small>Manuelle plasseringer følger tomtekoordinatene. Porten følger sikringslinjen. Konflikter vises mens du arbeider.</small>
  </details>`:'<small>Ingen felt funnet. Sjekk sikring og plass ved inngangen.</small>'}
  ${!a?.placed?`<small>${escapeHTML(a?.reason||'Mangler plass til administrasjonsbygget.')}</small>`:''}

@@ -64,7 +64,7 @@ function rank(r,q,s,site){
   'waterConflicts','generatorAccessMissing','generatorConflicts','guideShort','valleyCrossing','buriedColumns','serviceConflicts']);
  const grade=Math.max(0,v.maxGrade-q.maxGrade);
  const unresolved=sum(['bayMissing','bayOutside','bayConflicts','securityBuildingConflicts','securityObjectConflicts',
-  'utilityConflicts','arrivalMissing','arrivalConflicts','parkingMissing','parkingEditConflicts','earthworkConflicts','passingConflict']);
+  'utilityConflicts','driftConflicts','arrivalMissing','arrivalConflicts','parkingMissing','parkingEditConflicts','earthworkConflicts','passingConflict']);
  const mass=r.civil.active&&!r.civil.available?1e8:v.cut+v.fill+.3*Math.abs(v.cut-v.fill);
  const movement=Math.hypot(s.offsetX-q.offsetX,s.offsetY-q.offsetY)+Math.abs(q.followOffset-s.followOffset)+Math.abs(q.setback-s.setback);
  const relief=r.units.reduce((n,u)=>n+(u.support||0)**2,0);
@@ -92,7 +92,7 @@ export async function fitTerrain(s,site,generate,z,progress,signal){
   seen.add(key(q));
   await new Promise(resolve=>setTimeout(resolve,0));
   const r=generate(q),value=rank(r,q,s,site);
-  if(r.stats.arrivalConflicts>base.stats.arrivalConflicts||(base.arrival?.placed&&!r.arrival?.placed)||r.stats.bayMissing+r.stats.bayConflicts>base.stats.bayMissing+base.stats.bayConflicts||!better(value,best.rank)||r.stats.missing||r.stats.roadMissing||r.stats.turnConflicts||
+  if(r.stats.driftConflicts>base.stats.driftConflicts||r.stats.arrivalConflicts>base.stats.arrivalConflicts||(base.arrival?.placed&&!r.arrival?.placed)||r.stats.bayMissing+r.stats.bayConflicts>base.stats.bayMissing+base.stats.bayConflicts||!better(value,best.rank)||r.stats.missing||r.stats.roadMissing||r.stats.turnConflicts||
      r.stats.roadOutside>base.stats.roadOutside||r.stats.roadUnitConflicts>base.stats.roadUnitConflicts||
      r.stats.roadEquipmentConflicts>base.stats.roadEquipmentConflicts||r.stats.roadBuildingConflicts>base.stats.roadBuildingConflicts||
      r.stats.maxGrade>Math.max(q.maxGrade,base.stats.maxGrade)+.01||

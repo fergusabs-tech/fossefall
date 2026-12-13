@@ -170,7 +170,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;mi
     <p class="meta" id="iMeta">Alle modeller står i riktig innbyrdes skala. Hver figur er 1,8 m høy.</p>
     <dl class="sum" id="iSum"></dl>
     <div class="ctl" id="podCtl"></div>
-    <div class="ctl" id="refCtl"><div class="row two"><button id="bSat" aria-pressed="false">Satellittbilde</button><button id="bPlan" aria-pressed="true">Planbilde</button></div></div>
+    <div class="ctl" id="refCtl"><p><b>D1 · Teknisk driftsbygg</b> i blått<br>34,5 × 13,2 m · høyde 7,9 m</p><div class="row two"><button id="bSat" aria-pressed="false">Satellittbilde</button><button id="bPlan" aria-pressed="true">Planbilde</button></div></div>
     <div class="ctl" id="jciCtl"><div class="row two"><button id="jS1" aria-pressed="true">Trinn 1: enfase + tofase</button><button id="jS2" aria-pressed="false">Trinn 2–3: kun tofase</button></div></div>
   </section>
   <div id="editBox" hidden>
@@ -913,21 +913,23 @@ const REF={scene:null,loading:false,err:null,info:null,texOk:true};
 // Geometry and JPEG images are decoded here with atob + createImageBitmap, because the artifact host blocks data: and blob: URLs.
 function b64dec(s2){const bin=atob(s2),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
 async function loadRef(){if(REF.scene||REF.loading)return;REF.loading=true;
-  try{if(window.name==='fossefall-embed')throw new Error('Referansen er av i innebygd visning');const r=await fetch('setesdal-ref.json');if(!r.ok)throw new Error('HTTP '+r.status);const J=await r.json();
+  try{let J=window.FOSSEFALL_SETESDAL;
+    if(!J){const r=await fetch('setesdal-ref.json');if(!r.ok)throw new Error('HTTP '+r.status);J=await r.json();}
     const tex=await Promise.all(J.img.map(async s2=>{try{const bm=await createImageBitmap(new Blob([b64dec(s2)],{type:'image/jpeg'}));const t=new THREE.Texture(bm);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;return t;}catch(e){return null;}}));
     const R=new THREE.Group(),mats={};
     for(const m of J.m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b64dec(m.p).buffer),3));
       if(m.u)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(b64dec(m.u).buffer),2));g.computeVertexNormals();
       const mat=m.k==='g'?new THREE.MeshStandardMaterial({map:tex[m.t]||null,color:tex[m.t]?0xffffff:0xbfc4bd,roughness:1,metalness:0}):(mats[m.c]||(mats[m.c]=new THREE.MeshStandardMaterial({color:m.c,roughness:.85,metalness:0,side:THREE.DoubleSide})));
-      const me=new THREE.Mesh(g,mat);me.receiveShadow=true;me.castShadow=m.k!=='g';if(m.k==='g')me.userData.base=m.t>0?'sat':'plan';R.add(me);}
+      const me=new THREE.Mesh(g,mat);if(m===J.m[132]){me.name='D1 · Driftsbygg';me.material=mat.clone();me.material.color.setHex(0x406982);}
+      me.receiveShadow=true;me.castShadow=m.k!=='g';if(m.k==='g')me.userData.base=m.t>0?'sat':'plan';R.add(me);}
     REF.scene=R;REF.info=J.info;REF.texOk=tex.every(Boolean);}
   catch(e){REF.err=String(e&&e.message||e);}
   REF.loading=false;const L=LAYERS.find(l=>l.id==='ref');buildLayer(L);layout();if(focused===L)focus(L);else renderInfo();}
 function buildRef(){const P=new THREE.Group();
   if(!REF.scene){if(!REF.err)loadRef();const ph=box(40,0.05,20,M.slab,P,0,0.025,0);ph.castShadow=false;label(P,REF.err?'Referansen kunne ikke lastes':'Laster referansemodell …',0,2,0);
     if(REF.err)cur.extraInfo='Kunne ikke laste referansen: '+REF.err;return P;}
-  const R=REF.scene.clone(true);R.traverse(o=>{if(o.userData.base)o.visible=o.userData.base==='sat'?showSat:showPlan;});const W=grp(P);W.add(R);mov(cur.movs,W,'ref','Referanse Setesdal');
-  const c=REF.info;cur.extraInfo=`Referansemodellen er lastet fra din GLB-fil i riktig skala (meter), med planbilde og satellittbilde som teksturer (satellittbildet er av som standard, slå det på med knappen over)${REF.texOk?'':' (teksturene kunne ikke dekodes i denne nettleseren, så flatene vises grå)'}. Doble flater er rettet: korridoren hadde tak i samme høyde (4,1 m) som byggene den går inn i, og flere vegger lå i samme plan. ${c.fixed} bygningsvolumer er derfor trukket inn 3 cm per volum (største står urørt). De ${c.tiles} satellittbildene overlappet hverandre på kote 0, og planbildet lå bare 9 mm over dem. Nå ligger planbildet 1 cm under terreng og satellittbildene 6 og 11 cm under, så ingenting flimrer og dine egne lag ligger alltid oppå.${c.dups?` ${c.dups} identiske trekanter er fjernet.`:''} Modellen har ${c.blocks} geometrier, blant dem ${c.nCool} bokser på ca. 2,5 × 1,3 × 3,0 m (antatt tørrkjølere) og ${c.nTr} bokser på ca. 4,9 × 4,8 × 4,0 m (merket trafo i planen). Huk av laget sammen med Leviathan for å legge dem oppå hverandre, og bruk «Flytt og rotér» for å plassere referansen.`;
+  const R=REF.scene.clone(true);R.traverse(o=>{if(o.userData.base)o.visible=o.userData.base==='sat'?showSat:showPlan;});const W=grp(P);W.add(R);mov(cur.movs,W,'ref','Referanse Setesdal');label(W,'D1 · Driftsbygg',66.6,10,-36.9,'name');
+  const c=REF.info;cur.extraInfo=`Driftsbygget D1 er markert i blått. Det måler ca. 34,5 × 13,2 m og er 7,9 m høyt. Referansemodellen er lastet fra din GLB-fil i riktig skala (meter), med planbilde og satellittbilde som teksturer (satellittbildet er av som standard, slå det på med knappen over)${REF.texOk?'':' (teksturene kunne ikke dekodes i denne nettleseren, så flatene vises grå)'}. Doble flater er rettet: korridoren hadde tak i samme høyde (4,1 m) som byggene den går inn i, og flere vegger lå i samme plan. ${c.fixed} bygningsvolumer er derfor trukket inn 3 cm per volum (største står urørt). De ${c.tiles} satellittbildene overlappet hverandre på kote 0, og planbildet lå bare 9 mm over dem. Nå ligger planbildet 1 cm under terreng og satellittbildene 6 og 11 cm under, så ingenting flimrer og dine egne lag ligger alltid oppå.${c.dups?` ${c.dups} identiske trekanter er fjernet.`:''} Modellen har ${c.blocks} geometrier, blant dem ${c.nCool} bokser på ca. 2,5 × 1,3 × 3,0 m (antatt tørrkjølere) og ${c.nTr} bokser på ca. 4,9 × 4,8 × 4,0 m (merket trafo i planen). Huk av laget sammen med Leviathan for å legge dem oppå hverandre, og bruk «Flytt og rotér» for å plassere referansen.`;
   return P;}
 
 /* ---------- site, terrain grading, noise map, trees (Fossefall flow) ---------- */
@@ -1212,7 +1214,7 @@ const LAYERS=[
   src:[['Engineering.com: DCBBS Blueprints','https://www.engineering.com/?p=148564']]},
  {id:'ref',row:3,name:'Referanse: Setesdal datasenter',tag:'importert GLB',mw:'referanse',dims:'tomt ca. 177 × 82 m',build:buildRef,
   known:'Din egen referansemodell (setesdal_datasenter_eksempel.glb, eksportert fra SketchUp via SimLab). Tomteplan, satellittbilde, bygningsvolumer, kjølere, trafoer, gjerde og en skalafigur.',
-  assumed:'Ingenting er lagt til. Materialer er forenklet til matt grått der modellen manglet materiale.',src:[['setesdal_datasenter_eksempel.glb (lastet opp av deg)','']]}
+  assumed:'Teknisk driftsbygg er markert i blått. Materialene er ellers forenklet til matt grått der modellen manglet materiale.',src:[['setesdal_datasenter_eksempel.glb (lastet opp av deg)','']]}
 ];
 
 
@@ -1710,6 +1712,15 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
      const item=new THREE.Group();item.name='Aggregat_'+gen.id;
      item.position.set(gen.x,gen.z+(gen.lift||0),gen.y);item.rotation.y=-gen.angle;
      box(7.6,3.4,3,M.olive,item,0,1.7,0);box(7.8,.15,3.2,M.frame,item,0,3.4,0);G.add(item);
+    }
+    if(d.drift){
+     const a=d.drift,h=new THREE.Group();h.name='D1_Driftsbygg_Setesdal';h.position.set(a.x,a.z,a.y);h.rotation.y=-a.angle;
+     for(const p of a.parts){
+      const mat=new THREE.MeshStandardMaterial({color:p.color,side:THREE.DoubleSide});
+      if(p.vertices){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p.vertices,3));geo.computeVertexNormals();const shell=new THREE.Mesh(geo,mat);shell.name=p.name;shell.castShadow=true;h.add(shell);}
+      else box(p.b,p.h,p.l,mat,h,p.x,p.z,p.y);
+     }
+     G.add(h);
     }
     if(d.arrival){
      const a=d.arrival,h=new THREE.Group();h.name='Administrasjon og besøk';h.position.set(a.x,a.z,a.y);h.rotation.y=-a.angle;
