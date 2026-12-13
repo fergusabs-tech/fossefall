@@ -410,10 +410,10 @@ export function leviathanModel(opts,{light=true,trafo=true}={}){const o={...opts
  const T={id:'leviathan',opts:o,skins:[],cut:[],doors:[],lifts:[],dimGroups:[],movs:[],feeds:[],racks:[],chYard:null,coolN:0,forceLight:light},keep=cur,gA=genAt;cur=T;genAt='none';let g;try{g=buildLeviathan(o);}finally{cur=keep;genAt=gA;anchors.length=0;}
  for(const d of T.dimGroups){d.visible=false;d.parent?.remove(d);}
  if(trafo){const n=Math.max(o.nIT??2,o.nPW??2),mva=n<=2?3.15*n/2:3.15,cnt=Math.ceil(1.77*n/2*1.22/.92/mva-1e-9),k=Math.sqrt(mva/3.15),tl=3.6*k,tw=2.6*k,W=ISO.W,cg=o.cGap||0,nB=(o.nIT??2)+(o.nPW??2),bw=nB*W+(nB-1)*cg,FZ=Math.max(13.6,bw+3.8),z0=FZ/2-bw/2,z1=FZ/2+bw/2,TG=new THREE.Group();TG.name='Trafo';g.add(TG);for(let i=0;i<cnt;i++){const zz=i?FZ+.9+tw/2:-.9-tw/2,xx=1.2+tl/2;box(tl+1.2,0.3,tw+1.0,M.slab||M.frame,TG,xx+0.4,0.15,zz);box(tl,2.7,tw,M.power,TG,xx,0.3+1.35,zz);box(1.2,2.2,1.0,M.panelBody,TG,xx+tl/2+0.8,1.4,zz);}}
- g.name='Armada_Leviathan_fane4';g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});g.updateMatrixWorld(true);
+ g.name='Armada_Leviathan_fane4';g.traverse(m=>{m.userData.shared=true;if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});g.updateMatrixWorld(true);
  TPL.set(key,g);if(TPL.size>6)TPL.delete(TPL.keys().next().value);return g;}
 export const LEVIATHAN_ISO=ISO;
-const AUX=new Map();const auxBuild=(key,fn)=>{if(AUX.has(key))return AUX.get(key);const keep=cur;cur={skins:[],cut:[],doors:[],lifts:[],dimGroups:[],movs:[],feeds:[],racks:[],forceLight:true,light:true};const G=new THREE.Group();try{fn(G);}finally{cur=keep;anchors.length=0;}G.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});AUX.set(key,G);return G;};
+const AUX=new Map();const auxBuild=(key,fn)=>{if(AUX.has(key))return AUX.get(key);const keep=cur;cur={skins:[],cut:[],doors:[],lifts:[],dimGroups:[],movs:[],feeds:[],racks:[],forceLight:true,light:true};const G=new THREE.Group();try{fn(G);}finally{cur=keep;anchors.length=0;}G.traverse(m=>{m.userData.shared=true;if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});AUX.set(key,G);return G;};
 // Aggregat som i fane 4: kompakt kapsling (container med eksosrør), bakkenivå y=0, sentrert.
 export function gensetModel(){return auxBuild('genset',G=>genset(G,GEN.compact.unit.gLen,0,0));}
 // Trafostasjon som i fane 4 (trafo på ramme), skalert til en stasjon med betongsokkel.
