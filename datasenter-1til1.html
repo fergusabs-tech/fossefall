@@ -1605,7 +1605,7 @@ $('repDl').addEventListener('click',async()=>{const d=new Date().toISOString().s
   catch(e){$('repNote').textContent='Nedlastingen ble avbrutt.';}});
 // wanted power
 {const e=$('sMW');e.addEventListener('input',()=>{$('oMW').textContent=String(e.value).replace('.',',')+' MW';});
-  e.addEventListener('change',()=>{TGT.on=true;TGT.mw=+e.value;const L=LEV();L.opts.units=unitsFor(L.opts);$('sUnits').value=L.opts.units;$('sUnits').dispatchEvent(new Event('input'));buildLayer(L);layout();focus(L);});}
+  e.addEventListener('change',()=>{if(parent!==window&&window.name==='fossefall-embed'){parent.postMessage({type:'fossefall-target-mw',mw:+e.value},'*');return;}TGT.on=true;TGT.mw=+e.value;const L=LEV();L.opts.units=unitsFor(L.opts);$('sUnits').value=L.opts.units;$('sUnits').dispatchEvent(new Event('input'));buildLayer(L);layout();focus(L);});}
 $('sUnits').addEventListener('change',()=>{TGT.on=false;},true);
 // site lookup at Kartverket (works only where the page may reach ws.geonorge.no)
 async function gj(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
@@ -1667,7 +1667,7 @@ if(new URLSearchParams(location.search).has('embed')||window.name==='fossefall-e
   let synced=false;const send=()=>{if(!synced)return;const o=LEV().opts,out={};for(const k of KEYS)if(o[k]!=null)out[k]=o[k];parent.postMessage({type:'fossefall-armada',opts:out},'*');};
   const bl0=buildLayer;buildLayer=function(L,...a){const r=bl0(L,...a);if(L&&L.id==='leviathan')send();return r;};
   {const L=LEV();TGT.on=false;L.opts.units=1;$('sUnits').value=1;$('sUnits').dispatchEvent(new Event('input'));}
-  addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data;if(!d||d.type!=='fossefall-armada-set'||!d.opts)return;const L=LEV(),o=L.opts;let ch=false;if(d.units)lastUnits=Math.max(1,Math.min(283,d.units|0));
+  addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data;if(!d||d.type!=='fossefall-armada-set'||!d.opts)return;const L=LEV(),o=L.opts;let ch=false;if(d.units)lastUnits=Math.max(1,Math.min(283,d.units|0));if(Number.isFinite(d.targetMW)){TGT.on=false;TGT.mw=d.targetMW;const input=$('sMW');input.min=Math.min(1,d.targetMW);input.max=Math.max(500,d.targetMW);input.step='0.01';input.value=d.targetMW;$('oMW').textContent=String(d.targetMW).replace('.',',')+' MW';}
     if(V3M==='shop'&&o.units!==lastUnits){o.units=lastUnits;$('sUnits').value=lastUnits;ch=true;}
     if(o.designPue!==d.opts.designPue){o.designPue=d.opts.designPue;ch=true;}
     if(d.suppliers)for(const l of LAYERS){

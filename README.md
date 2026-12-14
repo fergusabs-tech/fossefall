@@ -1,6 +1,6 @@
 # fossefall.git
 
-Fossefall Modulverksted v0.23 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
+Fossefall Modulverksted v0.24 går fra norsk eiendom til modulært AI-datasenter i skala 1:1, med terrengtilpasning, logistikk, støy fra tørrkjølere og stedsanalyse.
 
 - Åpne appen: `index.html` (GitHub Pages)
 - Alt i én fil: `enkeltfil.html`
@@ -8,6 +8,12 @@ Fossefall Modulverksted v0.23 går fra norsk eiendom til modulært AI-datasenter
 
 Kart, adresse og matrikkel hentes fra Kartverket/Geonorge i nettleseren. Tidligfaseverktøy, ikke teknisk godkjenning.
 
+
+## Ønsket effekt
+
+I fane 2 kan du skrive MW med komma eller punktum. Antall enheter rundes opp, og appen viser faktisk kapasitet ved siden av målet. Tomteavvik vises uten å nullstille ønsket effekt. Vanlig flytting på tomten har fremdeles grensekontroll.
+
+Over 60 enheter lagres målet først. Velg **Plasser … enheter i 3D** for å bygge den store modellen. Maksimalt 283 enheter kan vises. Høyere behov kan lagres og sammenlignes med dagens kapasitet. Store modeller kan ta tid, og lange kjøreruter kan overskride sporingsmodellens grense.
 
 ## Teknisk driftsbygg D1
 
@@ -53,4 +59,4 @@ Hovedsløyfen bruker tangentbuer rundt arbeids- og servicebeltene. Rette strekk 
 
 Kjøretøyene er arbeidsprofiler. Beregningene er skissekontroller og gir ingen godkjenning etter vegnormal eller leverandørkrav.
 
-Kjør regresjonstestene med `node --test drift.test.mjs fishbone.test.mjs entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.
+Kjør regresjonstestene med `node --test capacity.test.mjs drift.test.mjs fishbone.test.mjs entrance.test.mjs terrain-road.test.mjs` i Node 22 eller nyere.
